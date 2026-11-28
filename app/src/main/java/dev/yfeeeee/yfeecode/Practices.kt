@@ -257,7 +257,9 @@ object Practices {
             Practice("html32", "Многострочное поле", "Добавь многострочное поле ввода: тег textarea с атрибутами rows=\"4\" и name=\"msg\".", "", Lang.HTML,
                 listOf(must("""<textarea[\s>][\s\S]*</textarea>""", "Нужен тег <textarea>…</textarea>"), must("""rows\s*=\s*["']4["']""", "Добавь rows=\"4\""), must("""name\s*=\s*["']msg["']""", "Добавь name=\"msg\""))),
             Practice("html33", "Группа полей", "Сгруппируй поля формы: тег fieldset, а внутри него подпись legend с текстом \"Данные\".", "", Lang.HTML,
-                listOf(must("""<fieldset[\s>][\s\S]*</fieldset>""", "Нужен тег <fieldset>…</fieldset>"), must("""<legend[\s>][\s\S]*</legend>""", "Добавь подпись <legend>…</legend>"), must("""<fieldset[\s>][\s\S]*<legend""", "legend должен быть внутри fieldset")))
+                listOf(must("""<fieldset[\s>][\s\S]*</fieldset>""", "Нужен тег <fieldset>…</fieldset>"), must("""<legend[\s>][\s\S]*</legend>""", "Добавь подпись <legend>…</legend>"), must("""<fieldset[\s>][\s\S]*<legend""", "legend должен быть внутри fieldset"))),
+            Practice("html34", "Аббревиатура", "Оформи аббревиатуру HTML тегом abbr с атрибутом title=\"HyperText Markup Language\".", "", Lang.HTML,
+                listOf(must("""<abbr[\s>][\s\S]*</abbr>""", "Нужен тег <abbr>…</abbr>"), must("""title\s*=\s*["']HyperText Markup Language["']""", "Добавь title=\"HyperText Markup Language\"")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
