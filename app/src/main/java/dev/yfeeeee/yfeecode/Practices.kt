@@ -477,7 +477,9 @@ object Practices {
             Practice("cs34", "Максимум Math.Max", "Выведи большее из чисел 4 и 9 через Math.Max и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Max\s*\(""", "Нужен Math.Max(a, b)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs35", "Корень Math.Sqrt", "Выведи квадратный корень числа 16 через Math.Sqrt и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Sqrt\s*\(""", "Нужен Math.Sqrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Sqrt\s*\(""", "Нужен Math.Sqrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs36", "Модуль Math.Abs", "Выведи модуль числа -7 через Math.Abs и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Abs\s*\(""", "Нужен Math.Abs(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
