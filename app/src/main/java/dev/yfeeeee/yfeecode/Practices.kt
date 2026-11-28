@@ -269,7 +269,9 @@ object Practices {
             Practice("html34", "Аббревиатура", "Оформи аббревиатуру HTML тегом abbr с атрибутом title=\"HyperText Markup Language\".", "", Lang.HTML,
                 listOf(must("""<abbr[\s>][\s\S]*</abbr>""", "Нужен тег <abbr>…</abbr>"), must("""title\s*=\s*["']HyperText Markup Language["']""", "Добавь title=\"HyperText Markup Language\""))),
             Practice("html35", "Выделение текста", "Выдели слово важно в тексте тегом mark.", "", Lang.HTML,
-                listOf(must("""<mark[\s>][\s\S]*</mark>""", "Нужен тег <mark>…</mark>"), must("""<mark>\s*важно\s*</mark>""", "Внутри mark должно быть слово «важно»")))
+                listOf(must("""<mark[\s>][\s\S]*</mark>""", "Нужен тег <mark>…</mark>"), must("""<mark>\s*важно\s*</mark>""", "Внутри mark должно быть слово «важно»"))),
+            Practice("html36", "Клавиша kbd", "Покажи клавишу Enter тегом kbd.", "", Lang.HTML,
+                listOf(must("""<kbd[\s>][\s\S]*</kbd>""", "Нужен тег <kbd>…</kbd>"), must("""<kbd>\s*Enter\s*</kbd>""", "Внутри kbd должно быть слово Enter")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
