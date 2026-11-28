@@ -315,7 +315,9 @@ object Practices {
             Practice("css31", "Регистр и разрядка", "Для .label сделай заглавные буквы через text-transform и разрядку букв через letter-spacing в 2px.", "", Lang.CSS,
                 listOf(must("""\.label\s*\{""", "Нужен селектор .label"), must("""text-transform\s*:\s*uppercase""", "Добавь text-transform: uppercase"), must("""letter-spacing\s*:\s*2px""", "Добавь letter-spacing: 2px"))),
             Practice("css32", "Градиент фона", "Для .hero задай фон линейным градиентом через linear-gradient от красного (#ef4444) к тёмному (#111).", "", Lang.CSS,
-                listOf(must("""\.hero\s*\{""", "Нужен селектор .hero"), must("""linear-gradient\s*\(""", "Нужен linear-gradient(...)"), must("""#ef4444""", "Первый цвет: #ef4444"), must("""#111\b""", "Второй цвет: #111")))
+                listOf(must("""\.hero\s*\{""", "Нужен селектор .hero"), must("""linear-gradient\s*\(""", "Нужен linear-gradient(...)"), must("""#ef4444""", "Первый цвет: #ef4444"), must("""#111\b""", "Второй цвет: #111"))),
+            Practice("css33", "Прозрачность", "Для .ghost задай полупрозрачность: opacity со значением 0.5.", "", Lang.CSS,
+                listOf(must("""\.ghost\s*\{""", "Нужен селектор .ghost"), must("""opacity\s*:\s*0?\.5""", "Добавь opacity: 0.5")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
