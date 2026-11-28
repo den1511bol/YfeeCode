@@ -413,7 +413,9 @@ object Practices {
             Practice("cpp36", "Минимум min", "Выведи меньшее из чисел 4 и 9 через std::min и cout.", "", Lang.CPP,
                 listOf(must("""std::min\s*\(""", "Нужен std::min(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp37", "Число в строку", "Преврати число 42 в строку через std::to_string и выведи её через cout.", "", Lang.CPP,
-                listOf(must("""std::to_string\s*\(""", "Нужен std::to_string(42)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::to_string\s*\(""", "Нужен std::to_string(42)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp38", "Модуль abs", "Выведи модуль числа -7 через std::abs и cout.", "", Lang.CPP,
+                listOf(must("""std::abs\s*\(""", "Нужен std::abs(x)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
