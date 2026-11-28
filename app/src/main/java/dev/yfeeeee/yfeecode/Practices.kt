@@ -393,7 +393,9 @@ object Practices {
             Practice("cpp34", "Обмен swap", "Поменяй местами значения int a = 1 и int b = 2 через std::swap и выведи a через cout.", "", Lang.CPP,
                 listOf(must("""std::swap\s*\(\s*a\s*,\s*b\s*\)""", "Нужен std::swap(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp35", "Максимум max", "Выведи большее из чисел 4 и 9 через std::max и cout.", "", Lang.CPP,
-                listOf(must("""std::max\s*\(""", "Нужен std::max(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::max\s*\(""", "Нужен std::max(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp36", "Минимум min", "Выведи меньшее из чисел 4 и 9 через std::min и cout.", "", Lang.CPP,
+                listOf(must("""std::min\s*\(""", "Нужен std::min(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
