@@ -305,7 +305,9 @@ object Practices {
             Practice("html40", "Зачёркнутый текст", "Зачеркни старую цену 100 тегом del.", "", Lang.HTML,
                 listOf(must("""<del[\s>][\s\S]*</del>""", "Нужен тег <del>…</del>"), must("""<del>\s*100\s*</del>""", "Внутри del должно быть число 100"))),
             Practice("html41", "Мелкий текст small", "Напиши мелким шрифтом примечание «Условия акции» тегом small.", "", Lang.HTML,
-                listOf(must("""<small[\s>][\s\S]*</small>""", "Нужен тег <small>…</small>"), must("""<small>\s*Условия акции\s*</small>""", "Внутри small должен быть текст Условия акции")))
+                listOf(must("""<small[\s>][\s\S]*</small>""", "Нужен тег <small>…</small>"), must("""<small>\s*Условия акции\s*</small>""", "Внутри small должен быть текст Условия акции"))),
+            Practice("html42", "Контакты address", "Оформи контактные данные «Москва, Тверская 1» тегом address.", "", Lang.HTML,
+                listOf(must("""<address[\s>][\s\S]*</address>""", "Нужен тег <address>…</address>"), must("""<address>\s*Москва, Тверская 1\s*</address>""", "Внутри address должен быть текст Москва, Тверская 1")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
