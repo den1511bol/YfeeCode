@@ -489,7 +489,9 @@ object Practices {
             Practice("cs35", "Корень Math.Sqrt", "Выведи квадратный корень числа 16 через Math.Sqrt и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Sqrt\s*\(""", "Нужен Math.Sqrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs36", "Модуль Math.Abs", "Выведи модуль числа -7 через Math.Abs и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Abs\s*\(""", "Нужен Math.Abs(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Abs\s*\(""", "Нужен Math.Abs(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs37", "Степень Math.Pow", "Выведи 2 в степени 5 через Math.Pow и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Pow\s*\(""", "Нужен Math.Pow(x, y)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
