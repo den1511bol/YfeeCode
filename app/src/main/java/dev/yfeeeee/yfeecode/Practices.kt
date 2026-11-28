@@ -463,7 +463,9 @@ object Practices {
             Practice("cpp41", "Степень pow", "Выведи 2 в степени 5 через std::pow и cout.", "", Lang.CPP,
                 listOf(must("""pow\s*\(""", "Нужен std::pow(x, y)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp42", "Стек stack", "Создай std::stack<int> s, положи в него число 7 через push и выведи вершину через top и cout.", "", Lang.CPP,
-                listOf(must("""std::stack\s*<\s*int\s*>""", "Нужен std::stack<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.top\s*\(""", "Прочитай вершину через .top()"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::stack\s*<\s*int\s*>""", "Нужен std::stack<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.top\s*\(""", "Прочитай вершину через .top()"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp43", "Очередь queue", "Создай std::queue<int> q, добавь в неё число 7 через push и выведи первый элемент через front и cout.", "", Lang.CPP,
+                listOf(must("""std::queue\s*<\s*int\s*>""", "Нужна std::queue<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.front\s*\(""", "Прочитай первый элемент через .front()"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
