@@ -211,7 +211,9 @@ object Practices {
             Practice("js41", "Округление Math.round", "Выведи через console.log число 3.6, округлённое до целого функцией Math.round.", "", Lang.JS,
                 listOf(must("""Math\.round\s*\(""", "Нужен Math.round(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js42", "Минимум Math.min", "Выведи через console.log наименьшее из чисел 3, 8 и 5, используя Math.min.", "", Lang.JS,
-                listOf(must("""Math\.min\s*\(""", "Нужен Math.min(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Math\.min\s*\(""", "Нужен Math.min(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js43", "Модуль Math.abs", "Выведи через console.log модуль числа -7, используя Math.abs.", "", Lang.JS,
+                listOf(must("""Math\.abs\s*\(""", "Нужен Math.abs(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
