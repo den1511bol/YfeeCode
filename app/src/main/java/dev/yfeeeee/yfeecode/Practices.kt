@@ -117,7 +117,9 @@ object Practices {
             Practice("py37", "Минимум min", "Выведи наименьшее число из списка nums через min.", "nums = [8, 3, 5]\n", Lang.PYTHON,
                 listOf(must("""min\s*\(""", "Нужен min(nums)"), must("""print\s*\(""", "Выведи результат через print")), "3"),
             Practice("py38", "Округление round", "Округли число x до двух знаков после запятой через round и выведи результат.", "x = 3.14159\n", Lang.PYTHON,
-                listOf(must("""round\s*\(""", "Нужен round(x, 2)"), must("""print\s*\(""", "Выведи результат через print")), "3.14")
+                listOf(must("""round\s*\(""", "Нужен round(x, 2)"), must("""print\s*\(""", "Выведи результат через print")), "3.14"),
+            Practice("py39", "Верхний регистр upper", "Выведи строку s в верхнем регистре через метод upper.", "s = \"hello\"\n", Lang.PYTHON,
+                listOf(must("""\.upper\s*\(""", "Нужен метод s.upper()"), must("""print\s*\(""", "Выведи результат через print")), "HELLO")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
