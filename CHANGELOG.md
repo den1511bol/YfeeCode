@@ -480,3 +480,4 @@
 - v5-N121: практика cs37 Math.Pow (220 практик). Автор: @yfeeeee.
 - v5-N122: практика html36 тег kbd (221 практика). Автор: @yfeeeee.
 - v5-N123: практика css36 text-decoration (222 практики). Автор: @yfeeeee.
+- v5-N124: практика js41 Math.round (223 практики). Автор: @yfeeeee.

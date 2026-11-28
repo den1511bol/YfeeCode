@@ -203,7 +203,9 @@ object Practices {
             Practice("js39", "Максимум Math.max", "Выведи через console.log наибольшее из чисел 3, 8 и 5, используя Math.max.", "", Lang.JS,
                 listOf(must("""Math\.max\s*\(""", "Нужен Math.max(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js40", "Верхний регистр", "Выведи через console.log строку hello в верхнем регистре, используя toUpperCase.", "", Lang.JS,
-                listOf(must("""\.toUpperCase\s*\(""", "Нужен метод .toUpperCase()"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""\.toUpperCase\s*\(""", "Нужен метод .toUpperCase()"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js41", "Округление Math.round", "Выведи через console.log число 3.6, округлённое до целого функцией Math.round.", "", Lang.JS,
+                listOf(must("""Math\.round\s*\(""", "Нужен Math.round(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
