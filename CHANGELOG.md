@@ -509,3 +509,4 @@
 - v5-N150: практика cpp43 std::queue (249 практик). Автор: @yfeeeee.
 - v5-N151: практика cs42 Math.Truncate (250 практик). Автор: @yfeeeee.
 - v5-N152: практика html41 тег small (251 практика). Автор: @yfeeeee.
+- v5-N153: практика css41 свойство text-shadow (252 практики). Автор: @yfeeeee.
