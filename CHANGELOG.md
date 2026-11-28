@@ -482,3 +482,4 @@
 - v5-N123: практика css36 text-decoration (222 практики). Автор: @yfeeeee.
 - v5-N124: практика js41 Math.round (223 практики). Автор: @yfeeeee.
 - v5-N125: практика py41 метод lower (224 практики). Автор: @yfeeeee.
+- v5-N126: практика cpp39 std::stoi (225 практик). Автор: @yfeeeee.
