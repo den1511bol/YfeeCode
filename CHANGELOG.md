@@ -503,3 +503,4 @@
 - v5-N144: практика cpp42 std::stack (243 практики). Автор: @yfeeeee.
 - v5-N145: практика cs41 Math.Ceiling (244 практики). Автор: @yfeeeee.
 - v5-N146: практика html40 тег del (245 практик). Автор: @yfeeeee.
+- v5-N147: практика css40 list-style (246 практик). Автор: @yfeeeee.

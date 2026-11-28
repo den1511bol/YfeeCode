@@ -371,7 +371,9 @@ object Practices {
             Practice("css38", "Межстрочный интервал", "Для .text задай межстрочный интервал: line-height со значением 1.6.", "", Lang.CSS,
                 listOf(must("""\.text\s*\{""", "Нужен селектор .text"), must("""line-height\s*:\s*1\.6""", "Добавь line-height: 1.6"))),
             Practice("css39", "Курсив", "Для .quote задай курсивное начертание: font-style со значением italic.", "", Lang.CSS,
-                listOf(must("""\.quote\s*\{""", "Нужен селектор .quote"), must("""font-style\s*:\s*italic""", "Добавь font-style: italic")))
+                listOf(must("""\.quote\s*\{""", "Нужен селектор .quote"), must("""font-style\s*:\s*italic""", "Добавь font-style: italic"))),
+            Practice("css40", "Маркеры списка", "Для .menu убери маркеры списка: list-style со значением none.", "", Lang.CSS,
+                listOf(must("""\.menu\s*\{""", "Нужен селектор .menu"), must("""list-style\s*:\s*none""", "Добавь list-style: none")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
