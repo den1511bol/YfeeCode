@@ -513,7 +513,9 @@ object Practices {
             Practice("cs37", "Степень Math.Pow", "Выведи 2 в степени 5 через Math.Pow и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Pow\s*\(""", "Нужен Math.Pow(x, y)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs38", "Минимум Math.Min", "Выведи меньшее из чисел 4 и 9 через Math.Min и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Min\s*\(""", "Нужен Math.Min(a, b)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Min\s*\(""", "Нужен Math.Min(a, b)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs39", "Округление Math.Round", "Выведи число 3.6, округлённое до целого через Math.Round и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Round\s*\(""", "Нужен Math.Round(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
