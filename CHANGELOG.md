@@ -497,3 +497,4 @@
 - v5-N138: практика cpp41 std::pow (237 практик). Автор: @yfeeeee.
 - v5-N139: практика cs40 Math.Floor (238 практик). Автор: @yfeeeee.
 - v5-N140: практика html39 тег code (239 практик). Автор: @yfeeeee.
+- v5-N141: практика css39 font-style (240 практик). Автор: @yfeeeee.

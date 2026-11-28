@@ -363,7 +363,9 @@ object Practices {
             Practice("css37", "Жирность шрифта", "Для .note задай жирное начертание: font-weight со значением bold.", "", Lang.CSS,
                 listOf(must("""\.note\s*\{""", "Нужен селектор .note"), must("""font-weight\s*:\s*(bold|[6-9]00)""", "Добавь font-weight: bold"))),
             Practice("css38", "Межстрочный интервал", "Для .text задай межстрочный интервал: line-height со значением 1.6.", "", Lang.CSS,
-                listOf(must("""\.text\s*\{""", "Нужен селектор .text"), must("""line-height\s*:\s*1\.6""", "Добавь line-height: 1.6")))
+                listOf(must("""\.text\s*\{""", "Нужен селектор .text"), must("""line-height\s*:\s*1\.6""", "Добавь line-height: 1.6"))),
+            Practice("css39", "Курсив", "Для .quote задай курсивное начертание: font-style со значением italic.", "", Lang.CSS,
+                listOf(must("""\.quote\s*\{""", "Нужен селектор .quote"), must("""font-style\s*:\s*italic""", "Добавь font-style: italic")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
