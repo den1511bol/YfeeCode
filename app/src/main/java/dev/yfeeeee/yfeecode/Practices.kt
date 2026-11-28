@@ -119,7 +119,9 @@ object Practices {
             Practice("py38", "Округление round", "Округли число x до двух знаков после запятой через round и выведи результат.", "x = 3.14159\n", Lang.PYTHON,
                 listOf(must("""round\s*\(""", "Нужен round(x, 2)"), must("""print\s*\(""", "Выведи результат через print")), "3.14"),
             Practice("py39", "Верхний регистр upper", "Выведи строку s в верхнем регистре через метод upper.", "s = \"hello\"\n", Lang.PYTHON,
-                listOf(must("""\.upper\s*\(""", "Нужен метод s.upper()"), must("""print\s*\(""", "Выведи результат через print")), "HELLO")
+                listOf(must("""\.upper\s*\(""", "Нужен метод s.upper()"), must("""print\s*\(""", "Выведи результат через print")), "HELLO"),
+            Practice("py40", "Подсчёт count", "Выведи, сколько раз буква a встречается в строке s, через метод count.", "s = \"banana\"\n", Lang.PYTHON,
+                listOf(must("""\.count\s*\(""", "Нужен метод s.count(...)"), must("""print\s*\(""", "Выведи результат через print")), "3")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
