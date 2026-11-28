@@ -339,7 +339,9 @@ object Practices {
             Practice("css34", "Выравнивание текста", "Для .title выровняй текст по центру: text-align со значением center.", "", Lang.CSS,
                 listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""text-align\s*:\s*center""", "Добавь text-align: center"))),
             Practice("css35", "Курсор-рука", "Для .btn задай курсор-руку при наведении: cursor со значением pointer.", "", Lang.CSS,
-                listOf(must("""\.btn\s*\{""", "Нужен селектор .btn"), must("""cursor\s*:\s*pointer""", "Добавь cursor: pointer")))
+                listOf(must("""\.btn\s*\{""", "Нужен селектор .btn"), must("""cursor\s*:\s*pointer""", "Добавь cursor: pointer"))),
+            Practice("css36", "Убрать подчёркивание", "Для a убери подчёркивание ссылки: text-decoration со значением none.", "", Lang.CSS,
+                listOf(must("""\ba\s*\{""", "Нужен селектор a"), must("""text-decoration\s*:\s*none""", "Добавь text-decoration: none")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
