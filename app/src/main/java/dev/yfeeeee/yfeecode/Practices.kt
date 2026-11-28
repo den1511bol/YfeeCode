@@ -263,7 +263,9 @@ object Practices {
             Practice("html33", "Группа полей", "Сгруппируй поля формы: тег fieldset, а внутри него подпись legend с текстом \"Данные\".", "", Lang.HTML,
                 listOf(must("""<fieldset[\s>][\s\S]*</fieldset>""", "Нужен тег <fieldset>…</fieldset>"), must("""<legend[\s>][\s\S]*</legend>""", "Добавь подпись <legend>…</legend>"), must("""<fieldset[\s>][\s\S]*<legend""", "legend должен быть внутри fieldset"))),
             Practice("html34", "Аббревиатура", "Оформи аббревиатуру HTML тегом abbr с атрибутом title=\"HyperText Markup Language\".", "", Lang.HTML,
-                listOf(must("""<abbr[\s>][\s\S]*</abbr>""", "Нужен тег <abbr>…</abbr>"), must("""title\s*=\s*["']HyperText Markup Language["']""", "Добавь title=\"HyperText Markup Language\"")))
+                listOf(must("""<abbr[\s>][\s\S]*</abbr>""", "Нужен тег <abbr>…</abbr>"), must("""title\s*=\s*["']HyperText Markup Language["']""", "Добавь title=\"HyperText Markup Language\""))),
+            Practice("html35", "Выделение текста", "Выдели слово важно в тексте тегом mark.", "", Lang.HTML,
+                listOf(must("""<mark[\s>][\s\S]*</mark>""", "Нужен тег <mark>…</mark>"), must("""<mark>\s*важно\s*</mark>""", "Внутри mark должно быть слово «важно»")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
