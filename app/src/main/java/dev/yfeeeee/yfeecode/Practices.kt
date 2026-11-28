@@ -473,7 +473,9 @@ object Practices {
             Practice("cpp42", "Стек stack", "Создай std::stack<int> s, положи в него число 7 через push и выведи вершину через top и cout.", "", Lang.CPP,
                 listOf(must("""std::stack\s*<\s*int\s*>""", "Нужен std::stack<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.top\s*\(""", "Прочитай вершину через .top()"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp43", "Очередь queue", "Создай std::queue<int> q, добавь в неё число 7 через push и выведи первый элемент через front и cout.", "", Lang.CPP,
-                listOf(must("""std::queue\s*<\s*int\s*>""", "Нужна std::queue<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.front\s*\(""", "Прочитай первый элемент через .front()"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::queue\s*<\s*int\s*>""", "Нужна std::queue<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.front\s*\(""", "Прочитай первый элемент через .front()"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp44", "НОД std::gcd", "Найди наибольший общий делитель чисел 12 и 18 через std::gcd и выведи его через cout.", "", Lang.CPP,
+                listOf(must("""std::gcd\s*\(""", "Нужен вызов std::gcd(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
