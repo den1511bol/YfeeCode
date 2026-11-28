@@ -293,7 +293,9 @@ object Practices {
             Practice("html38", "Нижний индекс", "Запиши формулу воды: после H поставь цифру 2 тегом sub, затем букву O.", "", Lang.HTML,
                 listOf(must("""<sub[\s>][\s\S]*</sub>""", "Нужен тег <sub>…</sub>"), must("""<sub>\s*2\s*</sub>""", "Внутри sub должна быть цифра 2"))),
             Practice("html39", "Код в тексте", "Оформи фрагмент кода print в тексте тегом code.", "", Lang.HTML,
-                listOf(must("""<code[\s>][\s\S]*</code>""", "Нужен тег <code>…</code>"), must("""<code>\s*print\s*</code>""", "Внутри code должно быть слово print")))
+                listOf(must("""<code[\s>][\s\S]*</code>""", "Нужен тег <code>…</code>"), must("""<code>\s*print\s*</code>""", "Внутри code должно быть слово print"))),
+            Practice("html40", "Зачёркнутый текст", "Зачеркни старую цену 100 тегом del.", "", Lang.HTML,
+                listOf(must("""<del[\s>][\s\S]*</del>""", "Нужен тег <del>…</del>"), must("""<del>\s*100\s*</del>""", "Внутри del должно быть число 100")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
