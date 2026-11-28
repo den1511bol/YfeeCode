@@ -123,7 +123,9 @@ object Practices {
             Practice("py40", "Подсчёт count", "Выведи, сколько раз буква a встречается в строке s, через метод count.", "s = \"banana\"\n", Lang.PYTHON,
                 listOf(must("""\.count\s*\(""", "Нужен метод s.count(...)"), must("""print\s*\(""", "Выведи результат через print")), "3"),
             Practice("py41", "Нижний регистр lower", "Выведи строку s в нижнем регистре через метод lower.", "s = \"HELLO\"\n", Lang.PYTHON,
-                listOf(must("""\.lower\s*\(""", "Нужен метод s.lower()"), must("""print\s*\(""", "Выведи результат через print")), "hello")
+                listOf(must("""\.lower\s*\(""", "Нужен метод s.lower()"), must("""print\s*\(""", "Выведи результат через print")), "hello"),
+            Practice("py42", "Обрезка пробелов strip", "Убери пробелы по краям строки s через метод strip и выведи результат.", "s = \"  hi  \"\n", Lang.PYTHON,
+                listOf(must("""\.strip\s*\(""", "Нужен метод s.strip()"), must("""print\s*\(""", "Выведи результат через print")), "hi")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
