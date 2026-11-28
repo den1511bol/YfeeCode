@@ -462,3 +462,4 @@
 - v5-N103: практика cs34 Math.Max (202 практики). Автор: @yfeeeee.
 - v5-N104: практика html33 fieldset и legend (203 практики). Автор: @yfeeeee.
 - v5-N105: практика css33 opacity (204 практики). Автор: @yfeeeee.
+- v5-N106: практика js38 оператор typeof (205 практик). Автор: @yfeeeee.
