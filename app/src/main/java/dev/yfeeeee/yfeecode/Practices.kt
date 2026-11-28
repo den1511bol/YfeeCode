@@ -121,7 +121,9 @@ object Practices {
             Practice("py39", "Верхний регистр upper", "Выведи строку s в верхнем регистре через метод upper.", "s = \"hello\"\n", Lang.PYTHON,
                 listOf(must("""\.upper\s*\(""", "Нужен метод s.upper()"), must("""print\s*\(""", "Выведи результат через print")), "HELLO"),
             Practice("py40", "Подсчёт count", "Выведи, сколько раз буква a встречается в строке s, через метод count.", "s = \"banana\"\n", Lang.PYTHON,
-                listOf(must("""\.count\s*\(""", "Нужен метод s.count(...)"), must("""print\s*\(""", "Выведи результат через print")), "3")
+                listOf(must("""\.count\s*\(""", "Нужен метод s.count(...)"), must("""print\s*\(""", "Выведи результат через print")), "3"),
+            Practice("py41", "Нижний регистр lower", "Выведи строку s в нижнем регистре через метод lower.", "s = \"HELLO\"\n", Lang.PYTHON,
+                listOf(must("""\.lower\s*\(""", "Нужен метод s.lower()"), must("""print\s*\(""", "Выведи результат через print")), "hello")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
