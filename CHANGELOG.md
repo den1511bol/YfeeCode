@@ -501,3 +501,4 @@
 - v5-N142: практика js44 parseInt (241 практика). Автор: @yfeeeee.
 - v5-N143: практика py44 метод capitalize (242 практики). Автор: @yfeeeee.
 - v5-N144: практика cpp42 std::stack (243 практики). Автор: @yfeeeee.
+- v5-N145: практика cs41 Math.Ceiling (244 практики). Автор: @yfeeeee.
