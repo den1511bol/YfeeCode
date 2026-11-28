@@ -433,7 +433,9 @@ object Practices {
             Practice("cpp38", "Модуль abs", "Выведи модуль числа -7 через std::abs и cout.", "", Lang.CPP,
                 listOf(must("""std::abs\s*\(""", "Нужен std::abs(x)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp39", "Строка в число", "Преврати строку \"42\" в число через std::stoi и выведи результат плюс 1 через cout.", "", Lang.CPP,
-                listOf(must("""std::stoi\s*\(""", "Нужен std::stoi(...)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::stoi\s*\(""", "Нужен std::stoi(...)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp40", "Корень sqrt", "Выведи квадратный корень числа 16 через std::sqrt и cout.", "", Lang.CPP,
+                listOf(must("""sqrt\s*\(""", "Нужен std::sqrt(x)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
