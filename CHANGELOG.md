@@ -499,3 +499,4 @@
 - v5-N140: практика html39 тег code (239 практик). Автор: @yfeeeee.
 - v5-N141: практика css39 font-style (240 практик). Автор: @yfeeeee.
 - v5-N142: практика js44 parseInt (241 практика). Автор: @yfeeeee.
+- v5-N143: практика py44 метод capitalize (242 практики). Автор: @yfeeeee.
