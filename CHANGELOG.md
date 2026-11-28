@@ -474,3 +474,4 @@
 - v5-N115: практика cs36 Math.Abs (214 практик). Автор: @yfeeeee.
 - v5-N116: практика html35 тег mark (215 практик). Автор: @yfeeeee.
 - v5-N117: практика css35 cursor (216 практик). Автор: @yfeeeee.
+- v5-N118: практика js40 toUpperCase (217 практик). Автор: @yfeeeee.

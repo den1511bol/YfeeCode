@@ -199,7 +199,9 @@ object Practices {
             Practice("js38", "Тип typeof", "Выведи через console.log тип значения 42, используя оператор typeof.", "", Lang.JS,
                 listOf(must("""typeof\s*\(?\s*42""", "Нужен typeof 42"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js39", "Максимум Math.max", "Выведи через console.log наибольшее из чисел 3, 8 и 5, используя Math.max.", "", Lang.JS,
-                listOf(must("""Math\.max\s*\(""", "Нужен Math.max(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Math\.max\s*\(""", "Нужен Math.max(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js40", "Верхний регистр", "Выведи через console.log строку hello в верхнем регистре, используя toUpperCase.", "", Lang.JS,
+                listOf(must("""\.toUpperCase\s*\(""", "Нужен метод .toUpperCase()"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
