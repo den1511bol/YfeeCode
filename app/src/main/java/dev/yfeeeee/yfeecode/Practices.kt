@@ -125,7 +125,9 @@ object Practices {
             Practice("py41", "Нижний регистр lower", "Выведи строку s в нижнем регистре через метод lower.", "s = \"HELLO\"\n", Lang.PYTHON,
                 listOf(must("""\.lower\s*\(""", "Нужен метод s.lower()"), must("""print\s*\(""", "Выведи результат через print")), "hello"),
             Practice("py42", "Обрезка пробелов strip", "Убери пробелы по краям строки s через метод strip и выведи результат.", "s = \"  hi  \"\n", Lang.PYTHON,
-                listOf(must("""\.strip\s*\(""", "Нужен метод s.strip()"), must("""print\s*\(""", "Выведи результат через print")), "hi")
+                listOf(must("""\.strip\s*\(""", "Нужен метод s.strip()"), must("""print\s*\(""", "Выведи результат через print")), "hi"),
+            Practice("py43", "Заглавные слова title", "Сделай каждое слово строки s с заглавной буквы через метод title и выведи результат.", "s = \"hello world\"\n", Lang.PYTHON,
+                listOf(must("""\.title\s*\(""", "Нужен метод s.title()"), must("""print\s*\(""", "Выведи результат через print")), "Hello World")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
