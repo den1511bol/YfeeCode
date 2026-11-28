@@ -347,7 +347,9 @@ object Practices {
             Practice("css35", "Курсор-рука", "Для .btn задай курсор-руку при наведении: cursor со значением pointer.", "", Lang.CSS,
                 listOf(must("""\.btn\s*\{""", "Нужен селектор .btn"), must("""cursor\s*:\s*pointer""", "Добавь cursor: pointer"))),
             Practice("css36", "Убрать подчёркивание", "Для a убери подчёркивание ссылки: text-decoration со значением none.", "", Lang.CSS,
-                listOf(must("""\ba\s*\{""", "Нужен селектор a"), must("""text-decoration\s*:\s*none""", "Добавь text-decoration: none")))
+                listOf(must("""\ba\s*\{""", "Нужен селектор a"), must("""text-decoration\s*:\s*none""", "Добавь text-decoration: none"))),
+            Practice("css37", "Жирность шрифта", "Для .note задай жирное начертание: font-weight со значением bold.", "", Lang.CSS,
+                listOf(must("""\.note\s*\{""", "Нужен селектор .note"), must("""font-weight\s*:\s*(bold|[6-9]00)""", "Добавь font-weight: bold")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
