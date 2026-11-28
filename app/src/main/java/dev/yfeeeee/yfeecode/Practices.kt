@@ -561,7 +561,9 @@ object Practices {
             Practice("cs41", "Округление вверх Math.Ceiling", "Выведи число 3.1, округлённое вверх до целого через Math.Ceiling и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Ceiling\s*\(""", "Нужен Math.Ceiling(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs42", "Отбросить дробь Math.Truncate", "Выведи число 7.9 с отброшенной дробной частью через Math.Truncate и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Truncate\s*\(""", "Нужен Math.Truncate(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Truncate\s*\(""", "Нужен Math.Truncate(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs43", "Знак числа Math.Sign", "Выведи знак числа -15 через Math.Sign и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Sign\s*\(""", "Нужен Math.Sign(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
