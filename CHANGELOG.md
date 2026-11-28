@@ -470,3 +470,4 @@
 - v5-N111: практика css34 text-align (210 практик). Автор: @yfeeeee.
 - v5-N112: практика js39 Math.max (211 практик). Автор: @yfeeeee.
 - v5-N113: практика py39 метод upper (212 практик). Автор: @yfeeeee.
+- v5-N114: практика cpp37 std::to_string (213 практик). Автор: @yfeeeee.
