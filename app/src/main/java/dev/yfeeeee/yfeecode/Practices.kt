@@ -275,7 +275,9 @@ object Practices {
             Practice("html35", "Выделение текста", "Выдели слово важно в тексте тегом mark.", "", Lang.HTML,
                 listOf(must("""<mark[\s>][\s\S]*</mark>""", "Нужен тег <mark>…</mark>"), must("""<mark>\s*важно\s*</mark>""", "Внутри mark должно быть слово «важно»"))),
             Practice("html36", "Клавиша kbd", "Покажи клавишу Enter тегом kbd.", "", Lang.HTML,
-                listOf(must("""<kbd[\s>][\s\S]*</kbd>""", "Нужен тег <kbd>…</kbd>"), must("""<kbd>\s*Enter\s*</kbd>""", "Внутри kbd должно быть слово Enter")))
+                listOf(must("""<kbd[\s>][\s\S]*</kbd>""", "Нужен тег <kbd>…</kbd>"), must("""<kbd>\s*Enter\s*</kbd>""", "Внутри kbd должно быть слово Enter"))),
+            Practice("html37", "Верхний индекс", "Запиши x в квадрате: после x поставь цифру 2 тегом sup.", "", Lang.HTML,
+                listOf(must("""<sup[\s>][\s\S]*</sup>""", "Нужен тег <sup>…</sup>"), must("""<sup>\s*2\s*</sup>""", "Внутри sup должна быть цифра 2")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
