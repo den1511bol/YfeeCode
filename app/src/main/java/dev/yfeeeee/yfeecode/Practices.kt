@@ -129,7 +129,9 @@ object Practices {
             Practice("py43", "Заглавные слова title", "Сделай каждое слово строки s с заглавной буквы через метод title и выведи результат.", "s = \"hello world\"\n", Lang.PYTHON,
                 listOf(must("""\.title\s*\(""", "Нужен метод s.title()"), must("""print\s*\(""", "Выведи результат через print")), "Hello World"),
             Practice("py44", "Первая заглавная capitalize", "Сделай первую букву строки s заглавной через метод capitalize и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
-                listOf(must("""\.capitalize\s*\(""", "Нужен метод s.capitalize()"), must("""print\s*\(""", "Выведи результат через print")), "Python")
+                listOf(must("""\.capitalize\s*\(""", "Нужен метод s.capitalize()"), must("""print\s*\(""", "Выведи результат через print")), "Python"),
+            Practice("py45", "Начало строки startswith", "Проверь через метод startswith, начинается ли строка s с буквы p, и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
+                listOf(must("""\.startswith\s*\(""", "Нужен метод s.startswith(...)"), must("""print\s*\(""", "Выведи результат через print")), "True")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
