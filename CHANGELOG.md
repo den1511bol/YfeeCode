@@ -510,3 +510,4 @@
 - v5-N151: практика cs42 Math.Truncate (250 практик). Автор: @yfeeeee.
 - v5-N152: практика html41 тег small (251 практика). Автор: @yfeeeee.
 - v5-N153: практика css41 свойство text-shadow (252 практики). Автор: @yfeeeee.
+- v5-N154: практика js46 Math.ceil (253 практики). Автор: @yfeeeee.

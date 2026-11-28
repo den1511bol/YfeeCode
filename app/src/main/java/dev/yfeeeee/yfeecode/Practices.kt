@@ -223,7 +223,9 @@ object Practices {
             Practice("js44", "Строка в число parseInt", "Преврати строку \"42\" в число через parseInt и выведи результат плюс 1 через console.log.", "", Lang.JS,
                 listOf(must("""parseInt\s*\(""", "Нужен parseInt(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js45", "Корень Math.sqrt", "Выведи через console.log квадратный корень числа 16, используя Math.sqrt.", "", Lang.JS,
-                listOf(must("""Math\.sqrt\s*\(""", "Нужен Math.sqrt(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Math\.sqrt\s*\(""", "Нужен Math.sqrt(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js46", "Округление вверх Math.ceil", "Выведи через console.log число 4.2, округлённое вверх до целого, используя Math.ceil.", "", Lang.JS,
+                listOf(must("""Math\.ceil\s*\(""", "Нужен Math.ceil(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
