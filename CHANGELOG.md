@@ -507,3 +507,4 @@
 - v5-N148: практика js45 Math.sqrt (247 практик). Автор: @yfeeeee.
 - v5-N149: практика py45 метод startswith (248 практик). Автор: @yfeeeee.
 - v5-N150: практика cpp43 std::queue (249 практик). Автор: @yfeeeee.
+- v5-N151: практика cs42 Math.Truncate (250 практик). Автор: @yfeeeee.
