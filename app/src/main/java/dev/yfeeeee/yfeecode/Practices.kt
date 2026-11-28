@@ -453,7 +453,9 @@ object Practices {
             Practice("cpp40", "Корень sqrt", "Выведи квадратный корень числа 16 через std::sqrt и cout.", "", Lang.CPP,
                 listOf(must("""sqrt\s*\(""", "Нужен std::sqrt(x)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp41", "Степень pow", "Выведи 2 в степени 5 через std::pow и cout.", "", Lang.CPP,
-                listOf(must("""pow\s*\(""", "Нужен std::pow(x, y)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""pow\s*\(""", "Нужен std::pow(x, y)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp42", "Стек stack", "Создай std::stack<int> s, положи в него число 7 через push и выведи вершину через top и cout.", "", Lang.CPP,
+                listOf(must("""std::stack\s*<\s*int\s*>""", "Нужен std::stack<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.top\s*\(""", "Прочитай вершину через .top()"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
