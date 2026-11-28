@@ -323,7 +323,9 @@ object Practices {
             Practice("css32", "Градиент фона", "Для .hero задай фон линейным градиентом через linear-gradient от красного (#ef4444) к тёмному (#111).", "", Lang.CSS,
                 listOf(must("""\.hero\s*\{""", "Нужен селектор .hero"), must("""linear-gradient\s*\(""", "Нужен linear-gradient(...)"), must("""#ef4444""", "Первый цвет: #ef4444"), must("""#111\b""", "Второй цвет: #111"))),
             Practice("css33", "Прозрачность", "Для .ghost задай полупрозрачность: opacity со значением 0.5.", "", Lang.CSS,
-                listOf(must("""\.ghost\s*\{""", "Нужен селектор .ghost"), must("""opacity\s*:\s*0?\.5""", "Добавь opacity: 0.5")))
+                listOf(must("""\.ghost\s*\{""", "Нужен селектор .ghost"), must("""opacity\s*:\s*0?\.5""", "Добавь opacity: 0.5"))),
+            Practice("css34", "Выравнивание текста", "Для .title выровняй текст по центру: text-align со значением center.", "", Lang.CSS,
+                listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""text-align\s*:\s*center""", "Добавь text-align: center")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
