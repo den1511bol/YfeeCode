@@ -493,7 +493,9 @@ object Practices {
             Practice("cpp44", "НОД std::gcd", "Найди наибольший общий делитель чисел 12 и 18 через std::gcd и выведи его через cout.", "", Lang.CPP,
                 listOf(must("""std::gcd\s*\(""", "Нужен вызов std::gcd(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp45", "НОК std::lcm", "Найди наименьшее общее кратное чисел 4 и 6 через std::lcm и выведи его через cout.", "", Lang.CPP,
-                listOf(must("""std::lcm\s*\(""", "Нужен вызов std::lcm(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::lcm\s*\(""", "Нужен вызов std::lcm(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp46", "Округление вниз std::floor", "Выведи число 5.7, округлённое вниз до целого через std::floor и cout.", "", Lang.CPP,
+                listOf(must("""std::floor\s*\(""", "Нужен вызов std::floor(x)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
