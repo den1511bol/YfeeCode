@@ -323,7 +323,9 @@ object Practices {
             Practice("html43", "Фигура с подписью", "Оформи иллюстрацию тегом figure и добавь ей подпись «Закат» тегом figcaption.", "", Lang.HTML,
                 listOf(must("""<figure[\s>][\s\S]*</figure>""", "Нужен тег <figure>…</figure>"), must("""<figcaption>\s*Закат\s*</figcaption>""", "Внутри figcaption должен быть текст Закат"))),
             Practice("html44", "Добавленный текст", "Отметь новую цену 80 как добавленный текст тегом ins.", "", Lang.HTML,
-                listOf(must("""<ins[\s>][\s\S]*</ins>""", "Нужен тег <ins>…</ins>"), must("""<ins>\s*80\s*</ins>""", "Внутри ins должно быть число 80")))
+                listOf(must("""<ins[\s>][\s\S]*</ins>""", "Нужен тег <ins>…</ins>"), must("""<ins>\s*80\s*</ins>""", "Внутри ins должно быть число 80"))),
+            Practice("html45", "Шкала meter", "Покажи шкалу заполнения диска тегом meter со значением 70 из максимума 100.", "", Lang.HTML,
+                listOf(must("""<meter[\s>][\s\S]*</meter>""", "Нужен тег <meter>…</meter>"), must("""<meter[^>]*value\s*=\s*["']?70""", "Добавь атрибут value=70"), must("""<meter[^>]*max\s*=\s*["']?100""", "Добавь атрибут max=100")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
