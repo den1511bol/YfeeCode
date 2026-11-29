@@ -347,7 +347,9 @@ object Practices {
             Practice("html47", "Готовый текст pre", "Выведи текст «print(1)» с сохранением пробелов и переносов тегом pre.", "", Lang.HTML,
                 listOf(must("""<pre[\s>][\s\S]*</pre>""", "Нужен тег <pre>…</pre>"), must("""<pre>\s*print\(1\)\s*</pre>""", "Внутри pre должен быть текст print(1)"))),
             Practice("html48", "Определение термина dfn", "Выдели вводимый термин «HTML» тегом dfn.", "", Lang.HTML,
-                listOf(must("""<dfn[\s>][\s\S]*</dfn>""", "Нужен тег <dfn>…</dfn>"), must("""<dfn>\s*HTML\s*</dfn>""", "Внутри dfn должно быть слово HTML")))
+                listOf(must("""<dfn[\s>][\s\S]*</dfn>""", "Нужен тег <dfn>…</dfn>"), must("""<dfn>\s*HTML\s*</dfn>""", "Внутри dfn должно быть слово HTML"))),
+            Practice("html49", "Короткая цитата q", "Оформи короткую цитату «Привет» тегом q.", "", Lang.HTML,
+                listOf(must("""<q[\s>][\s\S]*</q>""", "Нужен тег <q>…</q>"), must("""<q>\s*Привет\s*</q>""", "Внутри q должно быть слово Привет")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
