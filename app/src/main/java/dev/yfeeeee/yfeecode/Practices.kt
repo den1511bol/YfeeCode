@@ -483,7 +483,9 @@ object Practices {
             Practice("cpp43", "Очередь queue", "Создай std::queue<int> q, добавь в неё число 7 через push и выведи первый элемент через front и cout.", "", Lang.CPP,
                 listOf(must("""std::queue\s*<\s*int\s*>""", "Нужна std::queue<int>"), must("""\.push\s*\(""", "Добавь элемент через .push(...)"), must("""\.front\s*\(""", "Прочитай первый элемент через .front()"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp44", "НОД std::gcd", "Найди наибольший общий делитель чисел 12 и 18 через std::gcd и выведи его через cout.", "", Lang.CPP,
-                listOf(must("""std::gcd\s*\(""", "Нужен вызов std::gcd(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::gcd\s*\(""", "Нужен вызов std::gcd(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp45", "НОК std::lcm", "Найди наименьшее общее кратное чисел 4 и 6 через std::lcm и выведи его через cout.", "", Lang.CPP,
+                listOf(must("""std::lcm\s*\(""", "Нужен вызов std::lcm(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
