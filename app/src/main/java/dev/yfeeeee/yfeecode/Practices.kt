@@ -403,7 +403,9 @@ object Practices {
             Practice("css42", "Слои z-index", "Подними .modal над остальными элементами: задай position: relative и z-index со значением 10.", "", Lang.CSS,
                 listOf(must("""\.modal\s*\{""", "Нужен селектор .modal"), must("""position\s*:\s*relative""", "Добавь position: relative"), must("""z-index\s*:\s*10""", "Добавь z-index: 10"))),
             Practice("css43", "Скрыть элемент visibility", "Скрой .hint, не убирая его место на странице: visibility со значением hidden.", "", Lang.CSS,
-                listOf(must("""\.hint\s*\{""", "Нужен селектор .hint"), must("""visibility\s*:\s*hidden""", "Добавь visibility: hidden")))
+                listOf(must("""\.hint\s*\{""", "Нужен селектор .hint"), must("""visibility\s*:\s*hidden""", "Добавь visibility: hidden"))),
+            Practice("css44", "Вписать картинку object-fit", "Для .photo сделай так, чтобы картинка заполняла блок без искажений: object-fit со значением cover.", "", Lang.CSS,
+                listOf(must("""\.photo\s*\{""", "Нужен селектор .photo"), must("""object-fit\s*:\s*cover""", "Добавь object-fit: cover")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
