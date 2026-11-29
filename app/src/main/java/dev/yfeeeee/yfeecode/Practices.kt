@@ -133,7 +133,9 @@ object Practices {
             Practice("py45", "Начало строки startswith", "Проверь через метод startswith, начинается ли строка s с буквы p, и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
                 listOf(must("""\.startswith\s*\(""", "Нужен метод s.startswith(...)"), must("""print\s*\(""", "Выведи результат через print")), "True"),
             Practice("py46", "Конец строки endswith", "Проверь через метод endswith, заканчивается ли строка s на букву n, и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
-                listOf(must("""\.endswith\s*\(""", "Нужен метод s.endswith(...)"), must("""print\s*\(""", "Выведи результат через print")), "True")
+                listOf(must("""\.endswith\s*\(""", "Нужен метод s.endswith(...)"), must("""print\s*\(""", "Выведи результат через print")), "True"),
+            Practice("py47", "Только цифры isdigit", "Проверь через метод isdigit, состоит ли строка s только из цифр, и выведи результат.", "s = \"12345\"\n", Lang.PYTHON,
+                listOf(must("""\.isdigit\s*\(""", "Нужен метод s.isdigit()"), must("""print\s*\(""", "Выведи результат через print")), "True")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
