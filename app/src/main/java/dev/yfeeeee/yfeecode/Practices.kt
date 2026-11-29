@@ -235,7 +235,9 @@ object Practices {
             Practice("js47", "Степень Math.pow", "Выведи через console.log число 2 в степени 5, используя Math.pow.", "", Lang.JS,
                 listOf(must("""Math\.pow\s*\(""", "Нужен Math.pow(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js48", "Отбросить дробь Math.trunc", "Выведи через console.log число 9.8 с отброшенной дробной частью, используя Math.trunc.", "", Lang.JS,
-                listOf(must("""Math\.trunc\s*\(""", "Нужен Math.trunc(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Math\.trunc\s*\(""", "Нужен Math.trunc(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js49", "Знак числа Math.sign", "Выведи через console.log знак числа -8, используя Math.sign.", "", Lang.JS,
+                listOf(must("""Math\.sign\s*\(""", "Нужен Math.sign(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
