@@ -597,7 +597,9 @@ object Practices {
             Practice("cs44", "Кубический корень Math.Cbrt", "Выведи кубический корень числа 27 через Math.Cbrt и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Cbrt\s*\(""", "Нужен Math.Cbrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs45", "Десятичный логарифм Math.Log10", "Выведи десятичный логарифм числа 1000 через Math.Log10 и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Log10\s*\(""", "Нужен Math.Log10(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Log10\s*\(""", "Нужен Math.Log10(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs46", "Ограничить число Math.Clamp", "Ограничь число 15 диапазоном от 0 до 10 через Math.Clamp и выведи результат через Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Clamp\s*\(""", "Нужен Math.Clamp(x, min, max)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
