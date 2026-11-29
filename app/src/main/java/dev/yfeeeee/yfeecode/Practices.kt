@@ -317,7 +317,9 @@ object Practices {
             Practice("html42", "Контакты address", "Оформи контактные данные «Москва, Тверская 1» тегом address.", "", Lang.HTML,
                 listOf(must("""<address[\s>][\s\S]*</address>""", "Нужен тег <address>…</address>"), must("""<address>\s*Москва, Тверская 1\s*</address>""", "Внутри address должен быть текст Москва, Тверская 1"))),
             Practice("html43", "Фигура с подписью", "Оформи иллюстрацию тегом figure и добавь ей подпись «Закат» тегом figcaption.", "", Lang.HTML,
-                listOf(must("""<figure[\s>][\s\S]*</figure>""", "Нужен тег <figure>…</figure>"), must("""<figcaption>\s*Закат\s*</figcaption>""", "Внутри figcaption должен быть текст Закат")))
+                listOf(must("""<figure[\s>][\s\S]*</figure>""", "Нужен тег <figure>…</figure>"), must("""<figcaption>\s*Закат\s*</figcaption>""", "Внутри figcaption должен быть текст Закат"))),
+            Practice("html44", "Добавленный текст", "Отметь новую цену 80 как добавленный текст тегом ins.", "", Lang.HTML,
+                listOf(must("""<ins[\s>][\s\S]*</ins>""", "Нужен тег <ins>…</ins>"), must("""<ins>\s*80\s*</ins>""", "Внутри ins должно быть число 80")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
