@@ -621,7 +621,9 @@ object Practices {
             Practice("cs46", "Ограничить число Math.Clamp", "Ограничь число 15 диапазоном от 0 до 10 через Math.Clamp и выведи результат через Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Clamp\s*\(""", "Нужен Math.Clamp(x, min, max)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs47", "Экспонента Math.Exp", "Выведи значение e в степени 1 через Math.Exp и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Exp\s*\(""", "Нужен Math.Exp(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Exp\s*\(""", "Нужен Math.Exp(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs48", "Синус Math.Sin", "Выведи синус числа 0 через Math.Sin и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Sin\s*\(""", "Нужен Math.Sin(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
