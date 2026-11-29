@@ -419,7 +419,9 @@ object Practices {
             Practice("css44", "Вписать картинку object-fit", "Для .photo сделай так, чтобы картинка заполняла блок без искажений: object-fit со значением cover.", "", Lang.CSS,
                 listOf(must("""\.photo\s*\{""", "Нужен селектор .photo"), must("""object-fit\s*:\s*cover""", "Добавь object-fit: cover"))),
             Practice("css45", "Отключить клики pointer-events", "Для .disabled отключи реакцию на клики мыши: pointer-events со значением none.", "", Lang.CSS,
-                listOf(must("""\.disabled\s*\{""", "Нужен селектор .disabled"), must("""pointer-events\s*:\s*none""", "Добавь pointer-events: none")))
+                listOf(must("""\.disabled\s*\{""", "Нужен селектор .disabled"), must("""pointer-events\s*:\s*none""", "Добавь pointer-events: none"))),
+            Practice("css46", "Запретить выделение user-select", "Для .button запрети выделение текста: user-select со значением none.", "", Lang.CSS,
+                listOf(must("""\.button\s*\{""", "Нужен селектор .button"), must("""user-select\s*:\s*none""", "Добавь user-select: none")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
