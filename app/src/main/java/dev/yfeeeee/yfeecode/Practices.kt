@@ -145,7 +145,9 @@ object Practices {
             Practice("py51", "Обмен регистра swapcase", "Поменяй регистр букв строки s на противоположный через метод swapcase и выведи результат.", "s = \"PyThOn\"\n", Lang.PYTHON,
                 listOf(must("""\.swapcase\s*\(""", "Нужен метод s.swapcase()"), must("""print\s*\(""", "Выведи результат через print")), "pYtHoN"),
             Practice("py52", "Дополнить нулями zfill", "Дополни строку s нулями слева до длины 4 методом zfill и выведи результат.", "s = \"42\"\n", Lang.PYTHON,
-                listOf(must("""\.zfill\s*\(""", "Нужен метод s.zfill(...)"), must("""print\s*\(""", "Выведи результат через print")), "0042")
+                listOf(must("""\.zfill\s*\(""", "Нужен метод s.zfill(...)"), must("""print\s*\(""", "Выведи результат через print")), "0042"),
+            Practice("py53", "Пробелы справа rstrip", "Убери пробелы в конце строки s методом rstrip и выведи результат.", "s = \"python   \"\n", Lang.PYTHON,
+                listOf(must("""\.rstrip\s*\(""", "Нужен метод s.rstrip()"), must("""print\s*\(""", "Выведи результат через print")), "python")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
