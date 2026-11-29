@@ -523,7 +523,9 @@ object Practices {
             Practice("cpp47", "Округление вверх std::ceil", "Выведи число 5.2, округлённое вверх до целого через std::ceil и cout.", "", Lang.CPP,
                 listOf(must("""std::ceil\s*\(""", "Нужен вызов std::ceil(x)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp48", "Округление std::round", "Выведи число 5.5, округлённое до ближайшего целого через std::round и cout.", "", Lang.CPP,
-                listOf(must("""std::round\s*\(""", "Нужен вызов std::round(x)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::round\s*\(""", "Нужен вызов std::round(x)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp49", "Ограничение std::clamp", "Ограничь число 15 диапазоном от 0 до 10 через std::clamp и выведи результат через cout.", "", Lang.CPP,
+                listOf(must("""std::clamp\s*\(""", "Нужен вызов std::clamp(x, lo, hi)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
