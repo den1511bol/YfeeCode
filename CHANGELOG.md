@@ -545,3 +545,4 @@
 - v5-N186: практика cpp49 std::clamp (285 практик). Автор: @yfeeeee.
 - v5-N187: практика cs48 Math.Sin (286 практик). Автор: @yfeeeee.
 - v5-N188: практика html47 тег pre (287 практик). Автор: @yfeeeee.
+- v5-N189: практика css47 свойство border-collapse (288 практик). Автор: @yfeeeee.
