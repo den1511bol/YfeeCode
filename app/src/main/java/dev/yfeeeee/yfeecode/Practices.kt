@@ -247,7 +247,9 @@ object Practices {
             Practice("js50", "Кубический корень Math.cbrt", "Выведи через console.log кубический корень числа 27, используя Math.cbrt.", "", Lang.JS,
                 listOf(must("""Math\.cbrt\s*\(""", "Нужен Math.cbrt(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js51", "Знаки после запятой toFixed", "Выведи через console.log число 3.14159, округлённое до двух знаков после запятой методом toFixed.", "", Lang.JS,
-                listOf(must("""\.toFixed\s*\(""", "Нужен метод toFixed(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""\.toFixed\s*\(""", "Нужен метод toFixed(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js52", "Дополнить слева padStart", "Выведи через console.log строку \"7\", дополненную нулями слева до длины 3 методом padStart.", "", Lang.JS,
+                listOf(must("""\.padStart\s*\(""", "Нужен метод padStart(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
