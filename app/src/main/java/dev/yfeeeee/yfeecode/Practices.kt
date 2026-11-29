@@ -443,7 +443,9 @@ object Practices {
             Practice("css47", "Слияние границ border-collapse", "Для table слей границы ячеек в одну линию: border-collapse со значением collapse.", "", Lang.CSS,
                 listOf(must("""table\s*\{""", "Нужен селектор table"), must("""border-collapse\s*:\s*collapse""", "Добавь border-collapse: collapse"))),
             Practice("css48", "Контур outline", "Для .field убери контур вокруг элемента: outline со значением none.", "", Lang.CSS,
-                listOf(must("""\.field\s*\{""", "Нужен селектор .field"), must("""outline\s*:\s*none""", "Добавь outline: none")))
+                listOf(must("""\.field\s*\{""", "Нужен селектор .field"), must("""outline\s*:\s*none""", "Добавь outline: none"))),
+            Practice("css49", "Запретить растягивание resize", "Для textarea запрети растягивание поля мышью: resize со значением none.", "", Lang.CSS,
+                listOf(must("""textarea\s*\{""", "Нужен селектор textarea"), must("""resize\s*:\s*none""", "Добавь resize: none")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
