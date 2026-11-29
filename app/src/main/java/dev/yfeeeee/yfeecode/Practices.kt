@@ -543,7 +543,9 @@ object Practices {
             Practice("cpp49", "Ограничение std::clamp", "Ограничь число 15 диапазоном от 0 до 10 через std::clamp и выведи результат через cout.", "", Lang.CPP,
                 listOf(must("""std::clamp\s*\(""", "Нужен вызов std::clamp(x, lo, hi)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp50", "Гипотенуза std::hypot", "Найди длину гипотенузы по катетам 3 и 4 через std::hypot и выведи её через cout.", "", Lang.CPP,
-                listOf(must("""std::hypot\s*\(""", "Нужен вызов std::hypot(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::hypot\s*\(""", "Нужен вызов std::hypot(a, b)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp51", "Заглавная буква std::toupper", "Преврати символ 'a' в заглавный через std::toupper и выведи его через cout.", "", Lang.CPP,
+                listOf(must("""std::toupper\s*\(""", "Нужен вызов std::toupper(c)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
