@@ -227,7 +227,9 @@ object Practices {
             Practice("js45", "Корень Math.sqrt", "Выведи через console.log квадратный корень числа 16, используя Math.sqrt.", "", Lang.JS,
                 listOf(must("""Math\.sqrt\s*\(""", "Нужен Math.sqrt(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js46", "Округление вверх Math.ceil", "Выведи через console.log число 4.2, округлённое вверх до целого, используя Math.ceil.", "", Lang.JS,
-                listOf(must("""Math\.ceil\s*\(""", "Нужен Math.ceil(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Math\.ceil\s*\(""", "Нужен Math.ceil(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js47", "Степень Math.pow", "Выведи через console.log число 2 в степени 5, используя Math.pow.", "", Lang.JS,
+                listOf(must("""Math\.pow\s*\(""", "Нужен Math.pow(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
