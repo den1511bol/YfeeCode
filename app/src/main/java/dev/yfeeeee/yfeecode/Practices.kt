@@ -255,7 +255,9 @@ object Practices {
             Practice("js52", "Дополнить слева padStart", "Выведи через console.log строку \"7\", дополненную нулями слева до длины 3 методом padStart.", "", Lang.JS,
                 listOf(must("""\.padStart\s*\(""", "Нужен метод padStart(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js53", "Позиция элемента indexOf", "Выведи через console.log позицию числа 30 в массиве [10, 20, 30] методом indexOf.", "", Lang.JS,
-                listOf(must("""\.indexOf\s*\(""", "Нужен метод indexOf(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""\.indexOf\s*\(""", "Нужен метод indexOf(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js54", "Последняя позиция lastIndexOf", "Выведи через console.log последнюю позицию числа 1 в массиве [1, 2, 1] методом lastIndexOf.", "", Lang.JS,
+                listOf(must("""\.lastIndexOf\s*\(""", "Нужен метод lastIndexOf(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
