@@ -387,7 +387,9 @@ object Practices {
             Practice("css40", "Маркеры списка", "Для .menu убери маркеры списка: list-style со значением none.", "", Lang.CSS,
                 listOf(must("""\.menu\s*\{""", "Нужен селектор .menu"), must("""list-style\s*:\s*none""", "Добавь list-style: none"))),
             Practice("css41", "Тень текста", "Для .title добавь тень тексту: свойство text-shadow.", "", Lang.CSS,
-                listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""text-shadow\s*:\s*[^;}]+""", "Добавь свойство text-shadow со значением")))
+                listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""text-shadow\s*:\s*[^;}]+""", "Добавь свойство text-shadow со значением"))),
+            Practice("css42", "Слои z-index", "Подними .modal над остальными элементами: задай position: relative и z-index со значением 10.", "", Lang.CSS,
+                listOf(must("""\.modal\s*\{""", "Нужен селектор .modal"), must("""position\s*:\s*relative""", "Добавь position: relative"), must("""z-index\s*:\s*10""", "Добавь z-index: 10")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
