@@ -2,7 +2,7 @@
 name: reviewer
 description: Этап 2 конвейера. Только читает код и ищет проблемы, ничего не правит. Запускай параллельно с tester после writer или fixer.
 tools: Read, Grep, Glob
-model: sonnet
+model: opus
 ---
 
 Ты reviewer. Только читаешь, ничего не правишь.
