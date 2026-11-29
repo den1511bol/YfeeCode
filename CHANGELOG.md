@@ -523,3 +523,4 @@
 - v5-N164: практика html43 теги figure и figcaption (263 практики). Автор: @yfeeeee.
 - v5-N165: практика css43 свойство visibility (264 практики). Автор: @yfeeeee.
 - v5-N166: практика js48 Math.trunc (265 практик). Автор: @yfeeeee.
+- v5-N167: практика py48 метод isalpha (266 практик). Автор: @yfeeeee.
