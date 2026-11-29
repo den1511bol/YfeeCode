@@ -573,7 +573,9 @@ object Practices {
             Practice("cs42", "Отбросить дробь Math.Truncate", "Выведи число 7.9 с отброшенной дробной частью через Math.Truncate и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Truncate\s*\(""", "Нужен Math.Truncate(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs43", "Знак числа Math.Sign", "Выведи знак числа -15 через Math.Sign и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Sign\s*\(""", "Нужен Math.Sign(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Sign\s*\(""", "Нужен Math.Sign(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs44", "Кубический корень Math.Cbrt", "Выведи кубический корень числа 27 через Math.Cbrt и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Cbrt\s*\(""", "Нужен Math.Cbrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
