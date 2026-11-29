@@ -137,7 +137,9 @@ object Practices {
             Practice("py47", "Только цифры isdigit", "Проверь через метод isdigit, состоит ли строка s только из цифр, и выведи результат.", "s = \"12345\"\n", Lang.PYTHON,
                 listOf(must("""\.isdigit\s*\(""", "Нужен метод s.isdigit()"), must("""print\s*\(""", "Выведи результат через print")), "True"),
             Practice("py48", "Только буквы isalpha", "Проверь через метод isalpha, состоит ли строка s только из букв, и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
-                listOf(must("""\.isalpha\s*\(""", "Нужен метод s.isalpha()"), must("""print\s*\(""", "Выведи результат через print")), "True")
+                listOf(must("""\.isalpha\s*\(""", "Нужен метод s.isalpha()"), must("""print\s*\(""", "Выведи результат через print")), "True"),
+            Practice("py49", "Заглавные буквы isupper", "Проверь через метод isupper, написана ли строка s только заглавными буквами, и выведи результат.", "s = \"PYTHON\"\n", Lang.PYTHON,
+                listOf(must("""\.isupper\s*\(""", "Нужен метод s.isupper()"), must("""print\s*\(""", "Выведи результат через print")), "True")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
