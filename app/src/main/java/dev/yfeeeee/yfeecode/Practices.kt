@@ -585,7 +585,9 @@ object Practices {
             Practice("cs43", "Знак числа Math.Sign", "Выведи знак числа -15 через Math.Sign и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Sign\s*\(""", "Нужен Math.Sign(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs44", "Кубический корень Math.Cbrt", "Выведи кубический корень числа 27 через Math.Cbrt и Console.WriteLine.", "", Lang.CSHARP,
-                listOf(must("""Math\.Cbrt\s*\(""", "Нужен Math.Cbrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+                listOf(must("""Math\.Cbrt\s*\(""", "Нужен Math.Cbrt(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs45", "Десятичный логарифм Math.Log10", "Выведи десятичный логарифм числа 1000 через Math.Log10 и Console.WriteLine.", "", Lang.CSHARP,
+                listOf(must("""Math\.Log10\s*\(""", "Нужен Math.Log10(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
