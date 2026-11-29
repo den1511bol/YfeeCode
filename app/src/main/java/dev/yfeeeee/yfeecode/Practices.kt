@@ -341,7 +341,9 @@ object Practices {
             Practice("html46", "Дата time", "Оформи дату «1 января» тегом time с атрибутом datetime=2026-01-01.", "", Lang.HTML,
                 listOf(must("""<time[\s>][\s\S]*</time>""", "Нужен тег <time>…</time>"), must("""<time[^>]*datetime\s*=\s*["']?2026-01-01""", "Добавь атрибут datetime=2026-01-01"))),
             Practice("html47", "Готовый текст pre", "Выведи текст «print(1)» с сохранением пробелов и переносов тегом pre.", "", Lang.HTML,
-                listOf(must("""<pre[\s>][\s\S]*</pre>""", "Нужен тег <pre>…</pre>"), must("""<pre>\s*print\(1\)\s*</pre>""", "Внутри pre должен быть текст print(1)")))
+                listOf(must("""<pre[\s>][\s\S]*</pre>""", "Нужен тег <pre>…</pre>"), must("""<pre>\s*print\(1\)\s*</pre>""", "Внутри pre должен быть текст print(1)"))),
+            Practice("html48", "Определение термина dfn", "Выдели вводимый термин «HTML» тегом dfn.", "", Lang.HTML,
+                listOf(must("""<dfn[\s>][\s\S]*</dfn>""", "Нужен тег <dfn>…</dfn>"), must("""<dfn>\s*HTML\s*</dfn>""", "Внутри dfn должно быть слово HTML")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
