@@ -141,7 +141,9 @@ object Practices {
             Practice("py49", "Заглавные буквы isupper", "Проверь через метод isupper, написана ли строка s только заглавными буквами, и выведи результат.", "s = \"PYTHON\"\n", Lang.PYTHON,
                 listOf(must("""\.isupper\s*\(""", "Нужен метод s.isupper()"), must("""print\s*\(""", "Выведи результат через print")), "True"),
             Practice("py50", "Строчные буквы islower", "Проверь через метод islower, написана ли строка s только строчными буквами, и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
-                listOf(must("""\.islower\s*\(""", "Нужен метод s.islower()"), must("""print\s*\(""", "Выведи результат через print")), "True")
+                listOf(must("""\.islower\s*\(""", "Нужен метод s.islower()"), must("""print\s*\(""", "Выведи результат через print")), "True"),
+            Practice("py51", "Обмен регистра swapcase", "Поменяй регистр букв строки s на противоположный через метод swapcase и выведи результат.", "s = \"PyThOn\"\n", Lang.PYTHON,
+                listOf(must("""\.swapcase\s*\(""", "Нужен метод s.swapcase()"), must("""print\s*\(""", "Выведи результат через print")), "pYtHoN")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
