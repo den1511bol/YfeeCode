@@ -521,3 +521,4 @@
 - v5-N162: практика cpp45 std::lcm (261 практика). Автор: @yfeeeee.
 - v5-N163: практика cs44 Math.Cbrt (262 практики). Автор: @yfeeeee.
 - v5-N164: практика html43 теги figure и figcaption (263 практики). Автор: @yfeeeee.
+- v5-N165: практика css43 свойство visibility (264 практики). Автор: @yfeeeee.
