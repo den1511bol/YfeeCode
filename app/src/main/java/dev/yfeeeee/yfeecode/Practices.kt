@@ -435,7 +435,9 @@ object Practices {
             Practice("css46", "Запретить выделение user-select", "Для .button запрети выделение текста: user-select со значением none.", "", Lang.CSS,
                 listOf(must("""\.button\s*\{""", "Нужен селектор .button"), must("""user-select\s*:\s*none""", "Добавь user-select: none"))),
             Practice("css47", "Слияние границ border-collapse", "Для table слей границы ячеек в одну линию: border-collapse со значением collapse.", "", Lang.CSS,
-                listOf(must("""table\s*\{""", "Нужен селектор table"), must("""border-collapse\s*:\s*collapse""", "Добавь border-collapse: collapse")))
+                listOf(must("""table\s*\{""", "Нужен селектор table"), must("""border-collapse\s*:\s*collapse""", "Добавь border-collapse: collapse"))),
+            Practice("css48", "Контур outline", "Для .field убери контур вокруг элемента: outline со значением none.", "", Lang.CSS,
+                listOf(must("""\.field\s*\{""", "Нужен селектор .field"), must("""outline\s*:\s*none""", "Добавь outline: none")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
