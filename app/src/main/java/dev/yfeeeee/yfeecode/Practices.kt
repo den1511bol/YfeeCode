@@ -143,7 +143,9 @@ object Practices {
             Practice("py50", "Строчные буквы islower", "Проверь через метод islower, написана ли строка s только строчными буквами, и выведи результат.", "s = \"python\"\n", Lang.PYTHON,
                 listOf(must("""\.islower\s*\(""", "Нужен метод s.islower()"), must("""print\s*\(""", "Выведи результат через print")), "True"),
             Practice("py51", "Обмен регистра swapcase", "Поменяй регистр букв строки s на противоположный через метод swapcase и выведи результат.", "s = \"PyThOn\"\n", Lang.PYTHON,
-                listOf(must("""\.swapcase\s*\(""", "Нужен метод s.swapcase()"), must("""print\s*\(""", "Выведи результат через print")), "pYtHoN")
+                listOf(must("""\.swapcase\s*\(""", "Нужен метод s.swapcase()"), must("""print\s*\(""", "Выведи результат через print")), "pYtHoN"),
+            Practice("py52", "Дополнить нулями zfill", "Дополни строку s нулями слева до длины 4 методом zfill и выведи результат.", "s = \"42\"\n", Lang.PYTHON,
+                listOf(must("""\.zfill\s*\(""", "Нужен метод s.zfill(...)"), must("""print\s*\(""", "Выведи результат через print")), "0042")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
