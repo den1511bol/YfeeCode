@@ -411,7 +411,9 @@ object Practices {
             Practice("css43", "Скрыть элемент visibility", "Скрой .hint, не убирая его место на странице: visibility со значением hidden.", "", Lang.CSS,
                 listOf(must("""\.hint\s*\{""", "Нужен селектор .hint"), must("""visibility\s*:\s*hidden""", "Добавь visibility: hidden"))),
             Practice("css44", "Вписать картинку object-fit", "Для .photo сделай так, чтобы картинка заполняла блок без искажений: object-fit со значением cover.", "", Lang.CSS,
-                listOf(must("""\.photo\s*\{""", "Нужен селектор .photo"), must("""object-fit\s*:\s*cover""", "Добавь object-fit: cover")))
+                listOf(must("""\.photo\s*\{""", "Нужен селектор .photo"), must("""object-fit\s*:\s*cover""", "Добавь object-fit: cover"))),
+            Practice("css45", "Отключить клики pointer-events", "Для .disabled отключи реакцию на клики мыши: pointer-events со значением none.", "", Lang.CSS,
+                listOf(must("""\.disabled\s*\{""", "Нужен селектор .disabled"), must("""pointer-events\s*:\s*none""", "Добавь pointer-events: none")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,

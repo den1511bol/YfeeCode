@@ -533,3 +533,4 @@
 - v5-N174: практика cpp47 std::ceil (273 практики). Автор: @yfeeeee.
 - v5-N175: практика cs46 Math.Clamp (274 практики). Автор: @yfeeeee.
 - v5-N176: практика html45 тег meter (275 практик). Автор: @yfeeeee.
+- v5-N177: практика css45 свойство pointer-events (276 практик). Автор: @yfeeeee.
