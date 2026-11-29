@@ -536,3 +536,4 @@
 - v5-N177: практика css45 свойство pointer-events (276 практик). Автор: @yfeeeee.
 - v5-N178: практика js50 Math.cbrt (277 практик). Автор: @yfeeeee.
 - v5-N179: практика py50 метод islower (278 практик). Автор: @yfeeeee.
+- v5-N180: практика cpp48 std::round (279 практик). Автор: @yfeeeee.
