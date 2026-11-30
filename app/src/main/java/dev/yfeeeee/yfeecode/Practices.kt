@@ -159,7 +159,9 @@ object Practices {
             Practice("py58", "Сравнение без регистра casefold", "Приведи строку s к нижнему регистру методом casefold и выведи результат.", "s = \"PyThOn\"\n", Lang.PYTHON,
                 listOf(must("""\.casefold\s*\(""", "Нужен метод s.casefold()"), must("""print\s*\(""", "Выведи результат через print")), "python"),
             Practice("py59", "Разделить с конца rpartition", "Раздели строку s по последней точке методом rpartition и выведи последний элемент результата (расширение файла).", "s = \"archive.tar.gz\"\n", Lang.PYTHON,
-                listOf(must("""\.rpartition\s*\(""", "Нужен метод s.rpartition(...)"), must("""print\s*\(""", "Выведи результат через print")), "gz")
+                listOf(must("""\.rpartition\s*\(""", "Нужен метод s.rpartition(...)"), must("""print\s*\(""", "Выведи результат через print")), "gz"),
+            Practice("py60", "Строки по строкам splitlines", "Раздели текст s на строки методом splitlines и выведи количество строк.", "s = \"раз\\nдва\\nтри\"\n", Lang.PYTHON,
+                listOf(must("""\.splitlines\s*\(""", "Нужен метод s.splitlines()"), must("""print\s*\(""", "Выведи результат через print")), "3")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
