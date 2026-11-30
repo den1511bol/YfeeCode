@@ -383,7 +383,9 @@ object Practices {
             Practice("html53", "Подсказки datalist", "Создай список подсказок тегом datalist с id=\"cities\" и одним вариантом option со значением Москва.", "", Lang.HTML,
                 listOf(must("""<datalist\s[^>]*id\s*=\s*["']cities["'][\s\S]*</datalist>""", "Нужен <datalist id=\"cities\">…</datalist>"), must("""<option\s[^>]*value\s*=\s*["']Москва["']""", "Добавь <option value=\"Москва\">"))),
             Practice("html54", "Место переноса wbr", "Вставь тег wbr в слово «Супергероический» между «Супер» и «героический», чтобы браузер мог перенести слово.", "", Lang.HTML,
-                listOf(must("""<wbr\s*/?>""", "Нужен тег <wbr>"), must("""Супер\s*<wbr\s*/?>\s*героический""", "wbr должен стоять между «Супер» и «героический»")))
+                listOf(must("""<wbr\s*/?>""", "Нужен тег <wbr>"), must("""Супер\s*<wbr\s*/?>\s*героический""", "wbr должен стоять между «Супер» и «героический»"))),
+            Practice("html55", "Шаблон template", "Создай скрытый шаблон тегом template с id=\"card\", внутри которого один абзац p с текстом Карточка.", "", Lang.HTML,
+                listOf(must("""<template\s[^>]*id\s*=\s*["']card["'][\s\S]*</template>""", "Нужен <template id=\"card\">…</template>"), must("""<template[\s\S]*<p>\s*Карточка\s*</p>[\s\S]*</template>""", "Внутри template нужен <p>Карточка</p>")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,

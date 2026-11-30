@@ -592,3 +592,4 @@
 - v5-N233: практика py59 метод rpartition (332 практики). Автор: @yfeeeee.
 - v5-N234: практика cpp57 std::fmod (333 практики). Автор: @yfeeeee.
 - v5-N235: практика cs56 Math.Tanh (334 практики). Автор: @yfeeeee.
+- v5-N236: практика html55 тег template (335 практик). Автор: @yfeeeee.
