@@ -593,3 +593,4 @@
 - v5-N234: практика cpp57 std::fmod (333 практики). Автор: @yfeeeee.
 - v5-N235: практика cs56 Math.Tanh (334 практики). Автор: @yfeeeee.
 - v5-N236: практика html55 тег template (335 практик). Автор: @yfeeeee.
+- v5-N237: практика css55 свойство caret-color (336 практик). Автор: @yfeeeee.

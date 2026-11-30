@@ -491,7 +491,9 @@ object Practices {
             Practice("css53", "Перенос слов word-break", "Для .text разреши переносить длинные слова в любом месте: word-break со значением break-all.", "", Lang.CSS,
                 listOf(must("""\.text\s*\{""", "Нужен селектор .text"), must("""word-break\s*:\s*break-all""", "Добавь word-break: break-all"))),
             Practice("css54", "Расстояние между словами word-spacing", "Для .title увеличь расстояние между словами: word-spacing со значением 10px.", "", Lang.CSS,
-                listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""word-spacing\s*:\s*10px""", "Добавь word-spacing: 10px")))
+                listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""word-spacing\s*:\s*10px""", "Добавь word-spacing: 10px"))),
+            Practice("css55", "Цвет курсора caret-color", "Для input задай красный цвет мигающего курсора ввода: caret-color со значением red.", "", Lang.CSS,
+                listOf(must("""input\s*\{""", "Нужен селектор input"), must("""caret-color\s*:\s*red""", "Добавь caret-color: red")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
