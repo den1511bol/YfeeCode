@@ -31,7 +31,7 @@ fun botsLessons9(): List<Lesson> = listOf(
         choice("Каким должно быть имя приложения?", "Уникальным", "Любым", "Только цифрами"),
         gap("Дополни: создай приложение", "heroku ___ my-bot-name", "create", "start|new"),
         gap("Дополни: добавь все файлы", "git ___ -A", "add", "push|init"),
-        fix("Исправь: коммит нужен перед push", "git push heroku main\ngit commit -m deploy", "git commit -m deploy", explain = "Сначала git add -A и git commit, потом push."),
+        fix("Исправь: коммит нужен перед push", "git push heroku main\ngit commit -m deploy", "git commit -m deploy", "git commit -m deploy\ngit push heroku main", explain = "Сначала git add -A и git commit, потом push."),
         build("Создай приложение", "heroku|create|my-bot-name", "heroku|login"),
         build("Добавь все файлы в git", "git|add|-A", "git|push"),
         type("Сделай коммит с сообщением deploy", "git commit -m deploy", "git commit -m \"deploy\""),

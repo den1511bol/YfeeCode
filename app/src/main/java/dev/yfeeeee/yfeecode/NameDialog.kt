@@ -17,23 +17,29 @@ import androidx.compose.ui.window.DialogProperties
 @Composable
 fun NameDialog(title: String, initial: String = "", onOk: (String) -> Unit, onCancel: () -> Unit) {
     var value by remember { mutableStateOf(initial) }
+    val fxc = rememberTypingFxController()
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF240B0B)).padding(8.dp)) {
             Text(title, color = Color.White, modifier = Modifier.padding(8.dp))
-            Text(
-                value + "▏", color = Color(0xFFEF4444), fontFamily = FontFamily.Monospace,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF120606)).padding(12.dp)
-            )
+            TypingFxBox(fxc, Modifier.fillMaxWidth().height(48.dp), shake = false) {
+                Text(
+                    value + "▏", color = Color(0xFFEF4444), fontFamily = FontFamily.Monospace, maxLines = 1,
+                    modifier = Modifier.fillMaxSize().background(Color(0xFF120606)).padding(12.dp)
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onCancel) { Text("Отмена") }
                 TextButton(onClick = { if (value.isNotBlank()) onOk(value.trim()) }) { Text("OK") }
             }
             DevKeyboard(
-                onText = { value += it.replace("()", "(").replace("[]", "[").replace("{}", "{") },
+                onText = {
+                    value += it.replace("()", "(").replace("[]", "[").replace("{}", "{")
+                    fxc.typed(fxc.kindOf(it))
+                },
                 onCmd = { c ->
                     when (c) {
-                        Cmd.BACK -> value = value.dropLast(1)
-                        Cmd.ENTER -> if (value.isNotBlank()) onOk(value.trim())
+                        Cmd.BACK -> if (value.isNotEmpty()) { value = value.dropLast(1); fxc.typed(FxKind.BACK) }
+                        Cmd.ENTER -> if (value.isNotBlank()) onOk(value.trim()) // no ENTER sound: the dialog closes at once and would cut it off
                         else -> {}
                     }
                 }

@@ -31,7 +31,7 @@ fun botsLessons7(): List<Lesson> = listOf(
         choice("Что делать, если аргумента нет?", "Показать подсказку и сделать return", "Упасть с ошибкой", "Ничего"),
         gap("Дополни: прочитай аргументы", "args = utils.___(message)", "get_args_raw", "get_args2|args"),
         gap("Дополни: выйди из функции", "if not args:\n    await utils.answer(message, \"Напиши аргумент\")\n    ___", "return", "break|pass"),
-        fix("Исправь: если аргументов нет, нужен not", "if args:\n    return", "if not args:", explain = "not args значит «аргументов нет»."),
+        fix("Исправь: если аргументов нет, нужен not", "if args:\n    return", "if not args:", "if not args:\n    return", explain = "not args значит «аргументов нет»."),
         build("Получи аргументы строкой", "args|=|utils|.|get_args_raw|(|message|)", "message|.|args"),
         build("Получи аргументы списком слов", "utils|.|get_args|(|message|)", "get_args_raw|split"),
         build("Если аргументов нет", "if|not|args|:", "if|args|=="),

@@ -396,23 +396,9 @@ fun EditorScreen(
     val hints = remember(state.text, state.cursor) { Hints.analyze(state.text, state.lang, state.lineIndex) }
     val save = { store.write(state.file, state.text); state.markSaved() }
     // typing effects (developer: @yfeeeee): created lazily, nothing runs while the setting is off
-    val fx = remember { TypingFxState() }
-    val sounds = remember { TypingSounds() }
-    val fxDensity = LocalDensity.current.density
-    val fxLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    // release audio tracks when the app goes to background; they are rebuilt lazily on the next key press
-    DisposableEffect(fxLifecycle) {
-        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
-            if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sounds.release()
-        }
-        fxLifecycle.addObserver(obs)
-        onDispose { fxLifecycle.removeObserver(obs); sounds.release() }
-    }
-    fun typed(kind: FxKind) {
-        if (!TypingFxPrefs.enabled) return
-        fx.fire(kind, fxDensity)
-        if (TypingFxPrefs.sfx) sounds.play(kind)
-    }
+    val fxc = rememberTypingFxController()
+    val fx = fxc.fx
+    fun typed(kind: FxKind) = fxc.typed(kind)
     // search continues after the current selection, if any
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))
@@ -534,15 +520,8 @@ fun EditorScreen(
                 hints.forEach { Text("💡 $it", color = Color(0xFFE3B341), fontSize = 12.sp) }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            CodeEditor(
-                state,
-                Modifier.fillMaxSize().graphicsLayer {
-                    if (TypingFxPrefs.enabled) { translationX = fx.shakeX(); translationY = fx.shakeY(); fx.frame }
-                },
-                fx = if (TypingFxPrefs.enabled) fx else null
-            )
-            if (TypingFxPrefs.enabled) TypingFxOverlay(fx, Modifier.fillMaxSize())
+        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
+            CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fx else null)
         }
         val sugg = remember(state.text, state.cursor) { Completer.suggest(state.text, state.cursor, state.lang) }
         if (showKb && !findOpen && sugg.isNotEmpty()) {
@@ -673,6 +652,7 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
     val listState = rememberLazyListState()
     val clip = LocalClipboardManager.current
     var botsOpen by remember { mutableStateOf(false) }
+    val fxc = rememberTypingFxController()
     androidx.compose.runtime.DisposableEffect(term) {
         term.openHook = { f -> onOpen(f.absolutePath, 1) }
         onDispose { term.openHook = null }
@@ -716,7 +696,8 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
             TextButton(onClick = { botsOpen = true }) { Text("Боты", color = Color(0xFFA87F81)) }
             TextButton(onClick = { term.stopAll() }) { Text("■ стоп", color = Color(0xFFF48972)) }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().diamondPattern(Settings.termBg, Color(0x14B91C1C), 32.dp).padding(6.dp), state = listState) {
+        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize().diamondPattern(Settings.termBg, Color(0x14B91C1C), 32.dp).padding(6.dp), state = listState) {
             items(term.lines) { l ->
                 val light = Settings.termTheme == 2
                 val linkC = if (light) Color(0xFF0550AE) else Color(0xFF79C0FF)
@@ -729,6 +710,7 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                 Text(l, color = if (tb != null) linkC else c, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                     modifier = if (tb != null) Modifier.clickable { onOpen(tb.groupValues[1], tb.groupValues[2].toInt()) } else Modifier)
             }
+        }
         }
         val dynamic = TermHints.suggest(input, term.mode, term.cwd, history)
         val quick = if (term.mode == TermMode.SH) listOf("ls", "ls -la", "pwd", "cd ..", "cd ~", "help", "get ", "run ", "log", "mod ", "token ")
@@ -758,6 +740,8 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
         )
         DevKeyboard(
             onText = { raw ->
+                val i0 = input
+                val g0 = gap
                 val t = raw.replace("()", "(").replace("[]", "[").replace("{}", "{")
                 val p = caretPos()
                 val before = input.substring(0, p)
@@ -773,8 +757,10 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                     val e = if (term.mode == TermMode.PY && Settings.autoSpace) AutoSpace.apply(before, after, t, Lang.PYTHON) else null
                     input = (if (e != null) before.dropLast(e.del) + e.ins else before + t) + after
                 }
+                if (input != i0 || gap != g0) fxc.typed(if (raw == " ") FxKind.SPACE else FxKind.KEY)
             },
             onCmd = { c ->
+                val i0 = input
                 when (c) {
                     Cmd.BACK -> {
                         val p = caretPos()
@@ -806,6 +792,8 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                     Cmd.PASTE -> clip.getText()?.text?.let { val p = caretPos(); input = input.substring(0, p) + it.replace("\n", " ") + input.substring(p) }
                     else -> {}
                 }
+                val fk = when (c) { Cmd.BACK -> FxKind.BACK; Cmd.ENTER -> FxKind.ENTER; Cmd.TAB, Cmd.PASTE -> FxKind.KEY; else -> null }
+                if (fk != null && (input != i0 || (c == Cmd.ENTER && i0.isNotEmpty()))) fxc.typed(fk)
             }
         )
     }
