@@ -590,3 +590,4 @@
 - v5-N231: практика css54 свойство word-spacing (330 практик). Автор: @yfeeeee.
 - v5-N232: практика js59 Array.from (331 практика). Автор: @yfeeeee.
 - v5-N233: практика py59 метод rpartition (332 практики). Автор: @yfeeeee.
+- v5-N234: практика cpp57 std::fmod (333 практики). Автор: @yfeeeee.

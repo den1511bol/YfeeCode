@@ -603,7 +603,9 @@ object Practices {
             Practice("cpp55", "Знак препинания std::ispunct", "Проверь через std::ispunct, является ли символ '!' знаком препинания, и выведи результат через cout.", "", Lang.CPP,
                 listOf(must("""std::ispunct\s*\(""", "Нужен вызов std::ispunct(c)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp56", "Шестнадцатеричная цифра std::isxdigit", "Проверь через std::isxdigit, является ли символ 'F' шестнадцатеричной цифрой, и выведи результат через cout.", "", Lang.CPP,
-                listOf(must("""std::isxdigit\s*\(""", "Нужен вызов std::isxdigit(c)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::isxdigit\s*\(""", "Нужен вызов std::isxdigit(c)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp57", "Остаток от деления дробных std::fmod", "Найди остаток от деления 7.5 на 2 через std::fmod и выведи его через cout.", "", Lang.CPP,
+                listOf(must("""std::fmod\s*\(""", "Нужен вызов std::fmod(a, b)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
