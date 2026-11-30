@@ -155,7 +155,9 @@ object Practices {
             Practice("py56", "Убрать приставку removeprefix", "Убери из строки s приставку \"is_\" методом removeprefix и выведи результат.", "s = \"is_ready\"\n", Lang.PYTHON,
                 listOf(must("""\.removeprefix\s*\(""", "Нужен метод s.removeprefix(...)"), must("""print\s*\(""", "Выведи результат через print")), "ready"),
             Practice("py57", "Убрать окончание removesuffix", "Убери из строки s окончание \".txt\" методом removesuffix и выведи результат.", "s = \"notes.txt\"\n", Lang.PYTHON,
-                listOf(must("""\.removesuffix\s*\(""", "Нужен метод s.removesuffix(...)"), must("""print\s*\(""", "Выведи результат через print")), "notes")
+                listOf(must("""\.removesuffix\s*\(""", "Нужен метод s.removesuffix(...)"), must("""print\s*\(""", "Выведи результат через print")), "notes"),
+            Practice("py58", "Сравнение без регистра casefold", "Приведи строку s к нижнему регистру методом casefold и выведи результат.", "s = \"PyThOn\"\n", Lang.PYTHON,
+                listOf(must("""\.casefold\s*\(""", "Нужен метод s.casefold()"), must("""print\s*\(""", "Выведи результат через print")), "python")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
