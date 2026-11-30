@@ -399,15 +399,14 @@ fun EditorScreen(
     val fx = remember { TypingFxState() }
     val sounds = remember { TypingSounds() }
     val fxDensity = LocalDensity.current.density
-    val fxCtx = LocalContext.current
+    val fxLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // release audio tracks when the app goes to background; they are rebuilt lazily on the next key press
-    DisposableEffect(Unit) {
-        val lc = (fxCtx as? androidx.activity.ComponentActivity)?.lifecycle
+    DisposableEffect(fxLifecycle) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
             if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sounds.release()
         }
-        lc?.addObserver(obs)
-        onDispose { lc?.removeObserver(obs); sounds.release() }
+        fxLifecycle.addObserver(obs)
+        onDispose { fxLifecycle.removeObserver(obs); sounds.release() }
     }
     fun typed(kind: FxKind) {
         if (!TypingFxPrefs.enabled) return
@@ -565,7 +564,11 @@ fun EditorScreen(
         if (showKb) DevKeyboard(
             onText = { t ->
                 if (findOpen) { if (focusRepl) replQ += t else findQ += t }
-                else { state.insert(t); typed(if (t == " ") FxKind.SPACE else FxKind.KEY) }
+                else {
+                    val t0 = state.text; val c0 = state.cursor
+                    state.insert(t)
+                    if (state.text != t0 || state.cursor != c0) typed(if (t == " ") FxKind.SPACE else FxKind.KEY)
+                }
             },
             onCmd = { c ->
                 if (findOpen && (c == Cmd.BACK || c == Cmd.ENTER || c == Cmd.PASTE)) {
@@ -582,8 +585,16 @@ fun EditorScreen(
                         state.backspace()
                         if (state.text != t0 || state.cursor != c0) typed(FxKind.BACK)
                     }
-                    Cmd.ENTER -> { state.enter(); typed(FxKind.ENTER) }
-                    Cmd.TAB -> { state.tab(); typed(FxKind.KEY) }
+                    Cmd.ENTER -> {
+                        val t0 = state.text; val c0 = state.cursor
+                        state.enter()
+                        if (state.text != t0 || state.cursor != c0) typed(FxKind.ENTER)
+                    }
+                    Cmd.TAB -> {
+                        val t0 = state.text; val c0 = state.cursor
+                        state.tab()
+                        if (state.text != t0 || state.cursor != c0) typed(FxKind.KEY)
+                    }
                     Cmd.LEFT -> state.left()
                     Cmd.RIGHT -> state.right()
                     Cmd.UP -> state.up()
