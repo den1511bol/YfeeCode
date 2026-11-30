@@ -467,7 +467,9 @@ object Practices {
             Practice("css50", "Красная строка text-indent", "Для p сделай отступ первой строки абзаца: text-indent со значением 20px.", "", Lang.CSS,
                 listOf(must("""p\s*\{""", "Нужен селектор p"), must("""text-indent\s*:\s*20px""", "Добавь text-indent: 20px"))),
             Practice("css51", "Модель коробки box-sizing", "Для .card включи расчёт размера вместе с рамкой и отступами: box-sizing со значением border-box.", "", Lang.CSS,
-                listOf(must("""\.card\s*\{""", "Нужен селектор .card"), must("""box-sizing\s*:\s*border-box""", "Добавь box-sizing: border-box")))
+                listOf(must("""\.card\s*\{""", "Нужен селектор .card"), must("""box-sizing\s*:\s*border-box""", "Добавь box-sizing: border-box"))),
+            Practice("css52", "Плавная прокрутка scroll-behavior", "Для html включи плавную прокрутку страницы: scroll-behavior со значением smooth.", "", Lang.CSS,
+                listOf(must("""html\s*\{""", "Нужен селектор html"), must("""scroll-behavior\s*:\s*smooth""", "Добавь scroll-behavior: smooth")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
