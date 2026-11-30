@@ -23,13 +23,19 @@ android {
         }
     }
 
-    // One fixed key for every build, so a new APK can be installed over the old one.
+    // One fixed key for every CI build, so a new APK can be installed over the old one.
+    // The key is NOT in the repository: CI decodes it from the secrets YFEECODE_KEYSTORE_B64 / YFEECODE_KEYSTORE_PASSWORD
+    // and passes its path and password in the environment. Local builds (no variables) use Android's own debug key.
     signingConfigs {
         getByName("debug") {
-            storeFile = file("yfeecode.jks")
-            storePassword = "yfeecode"
-            keyAlias = "yfeecode"
-            keyPassword = "yfeecode"
+            val ksPath = System.getenv("YFEECODE_KEYSTORE")
+            if (!ksPath.isNullOrEmpty()) {
+                val ksPass = System.getenv("YFEECODE_KEYSTORE_PASSWORD") ?: ""
+                storeFile = file(ksPath)
+                storePassword = ksPass
+                keyAlias = "yfeecode"
+                keyPassword = ksPass
+            }
         }
     }
 
