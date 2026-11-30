@@ -587,3 +587,4 @@
 - v5-N228: практика cpp56 std::isxdigit (327 практик). Автор: @yfeeeee.
 - v5-N229: практика cs55 Math.Cosh (328 практик). Автор: @yfeeeee.
 - v5-N230: практика html54 тег wbr (329 практик). Автор: @yfeeeee.
+- v5-N231: практика css54 свойство word-spacing (330 практик). Автор: @yfeeeee.

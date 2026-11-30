@@ -483,7 +483,9 @@ object Practices {
             Practice("css52", "Плавная прокрутка scroll-behavior", "Для html включи плавную прокрутку страницы: scroll-behavior со значением smooth.", "", Lang.CSS,
                 listOf(must("""html\s*\{""", "Нужен селектор html"), must("""scroll-behavior\s*:\s*smooth""", "Добавь scroll-behavior: smooth"))),
             Practice("css53", "Перенос слов word-break", "Для .text разреши переносить длинные слова в любом месте: word-break со значением break-all.", "", Lang.CSS,
-                listOf(must("""\.text\s*\{""", "Нужен селектор .text"), must("""word-break\s*:\s*break-all""", "Добавь word-break: break-all")))
+                listOf(must("""\.text\s*\{""", "Нужен селектор .text"), must("""word-break\s*:\s*break-all""", "Добавь word-break: break-all"))),
+            Practice("css54", "Расстояние между словами word-spacing", "Для .title увеличь расстояние между словами: word-spacing со значением 10px.", "", Lang.CSS,
+                listOf(must("""\.title\s*\{""", "Нужен селектор .title"), must("""word-spacing\s*:\s*10px""", "Добавь word-spacing: 10px")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
