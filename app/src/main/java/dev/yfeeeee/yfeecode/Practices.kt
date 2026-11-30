@@ -149,7 +149,9 @@ object Practices {
             Practice("py53", "Пробелы справа rstrip", "Убери пробелы в конце строки s методом rstrip и выведи результат.", "s = \"python   \"\n", Lang.PYTHON,
                 listOf(must("""\.rstrip\s*\(""", "Нужен метод s.rstrip()"), must("""print\s*\(""", "Выведи результат через print")), "python"),
             Practice("py54", "Пробелы слева lstrip", "Убери пробелы в начале строки s методом lstrip и выведи результат.", "s = \"   python\"\n", Lang.PYTHON,
-                listOf(must("""\.lstrip\s*\(""", "Нужен метод s.lstrip()"), must("""print\s*\(""", "Выведи результат через print")), "python")
+                listOf(must("""\.lstrip\s*\(""", "Нужен метод s.lstrip()"), must("""print\s*\(""", "Выведи результат через print")), "python"),
+            Practice("py55", "Разделить partition", "Раздели строку s по знаку = методом partition и выведи первый элемент результата.", "s = \"key=value\"\n", Lang.PYTHON,
+                listOf(must("""\.partition\s*\(""", "Нужен метод s.partition(...)"), must("""print\s*\(""", "Выведи результат через print")), "key")
         ),
         "js" to listOf(
             Practice("js1", "Привет", "Выведи в консоль слово Hello.", "// Напиши код ниже\n", Lang.JS,
