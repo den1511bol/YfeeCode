@@ -581,3 +581,4 @@
 - v5-N222: практика cpp55 std::ispunct (321 практика). Автор: @yfeeeee.
 - v5-N223: практика cs54 Math.Sinh (322 практики). Автор: @yfeeeee.
 - v5-N224: практика html53 тег datalist (323 практики). Автор: @yfeeeee.
+- v5-N225: практика css53 свойство word-break (324 практики). Автор: @yfeeeee.
