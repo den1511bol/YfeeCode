@@ -279,7 +279,9 @@ object Practices {
             Practice("js58", "Целое число Number.isInteger", "Выведи через console.log, является ли число 5.5 целым, через Number.isInteger.", "", Lang.JS,
                 listOf(must("""Number\.isInteger\s*\(""", "Нужен вызов Number.isInteger(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js59", "Строка в массив Array.from", "Преврати строку \"abc\" в массив символов через Array.from и выведи его через console.log.", "", Lang.JS,
-                listOf(must("""Array\.from\s*\(""", "Нужен вызов Array.from(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Array\.from\s*\(""", "Нужен вызов Array.from(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js60", "Длина гипотенузы Math.hypot", "Найди длину гипотенузы прямоугольного треугольника с катетами 3 и 4 через Math.hypot и выведи её через console.log.", "", Lang.JS,
+                listOf(must("""Math\.hypot\s*\(""", "Нужен вызов Math.hypot(a, b)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
