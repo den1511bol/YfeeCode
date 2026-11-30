@@ -576,3 +576,4 @@
 - v5-N217: практика cs53 Math.Acos (316 практик). Автор: @yfeeeee.
 - v5-N218: практика html52 тег bdo (317 практик). Автор: @yfeeeee.
 - v5-N219: практика css52 свойство scroll-behavior (318 практик). Автор: @yfeeeee.
+- v5-N220: практика js57 Array.isArray (319 практик). Автор: @yfeeeee.

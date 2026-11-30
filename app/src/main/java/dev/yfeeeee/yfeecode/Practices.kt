@@ -267,7 +267,9 @@ object Practices {
             Practice("js55", "Начало строки startsWith", "Выведи через console.log, начинается ли строка \"javascript\" с \"java\", методом startsWith.", "", Lang.JS,
                 listOf(must("""\.startsWith\s*\(""", "Нужен метод startsWith(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js56", "Конец строки endsWith", "Выведи через console.log, заканчивается ли строка \"script\" на \"pt\", методом endsWith.", "", Lang.JS,
-                listOf(must("""\.endsWith\s*\(""", "Нужен метод endsWith(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""\.endsWith\s*\(""", "Нужен метод endsWith(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js57", "Это массив Array.isArray", "Выведи через console.log, является ли значение [1, 2, 3] массивом, через Array.isArray.", "", Lang.JS,
+                listOf(must("""Array\.isArray\s*\(""", "Нужен вызов Array.isArray(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
