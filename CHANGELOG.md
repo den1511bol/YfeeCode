@@ -567,3 +567,4 @@
 - v5-N208: практика js55 метод startsWith (307 практик). Автор: @yfeeeee.
 - v5-N209: практика py55 метод partition (308 практик). Автор: @yfeeeee.
 - v5-N210: практика cpp53 std::isalnum (309 практик). Автор: @yfeeeee.
+- v5-N211: практика cs52 Math.Asin (310 практик). Автор: @yfeeeee.
