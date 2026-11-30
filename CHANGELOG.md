@@ -578,3 +578,4 @@
 - v5-N219: практика css52 свойство scroll-behavior (318 практик). Автор: @yfeeeee.
 - v5-N220: практика js57 Array.isArray (319 практик). Автор: @yfeeeee.
 - v5-N221: практика py57 метод removesuffix (320 практик). Автор: @yfeeeee.
+- v5-N222: практика cpp55 std::ispunct (321 практика). Автор: @yfeeeee.

@@ -583,7 +583,9 @@ object Practices {
             Practice("cpp53", "Буква или цифра std::isalnum", "Проверь через std::isalnum, является ли символ '7' буквой или цифрой, и выведи результат через cout.", "", Lang.CPP,
                 listOf(must("""std::isalnum\s*\(""", "Нужен вызов std::isalnum(c)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp54", "Пробельный символ std::isspace", "Проверь через std::isspace, является ли символ ' ' пробельным, и выведи результат через cout.", "", Lang.CPP,
-                listOf(must("""std::isspace\s*\(""", "Нужен вызов std::isspace(c)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::isspace\s*\(""", "Нужен вызов std::isspace(c)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp55", "Знак препинания std::ispunct", "Проверь через std::ispunct, является ли символ '!' знаком препинания, и выведи результат через cout.", "", Lang.CPP,
+                listOf(must("""std::ispunct\s*\(""", "Нужен вызов std::ispunct(c)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
