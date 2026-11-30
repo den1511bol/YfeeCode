@@ -656,7 +656,8 @@ object Practices {
                 listOf(must("""Math\.Sin\s*\(""", "Нужен Math.Sin(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs49", "Косинус Math.Cos", "Выведи косинус числа 0 через Math.Cos и Console.WriteLine.", "", Lang.CSHARP,
                 listOf(must("""Math\.Cos\s*\(""", "Нужен Math.Cos(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
-            Practice("cs50", "Тангенс Math.Tan", "Выведи тангенс числа 0 через Math.Tan и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Tan\s*\(""", "Нужен Math.Tan(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+            Practice("cs50", "Тангенс Math.Tan", "Выведи тангенс числа 0 через Math.Tan и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Tan\s*\(""", "Нужен Math.Tan(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs51", "Арктангенс Math.Atan", "Выведи арктангенс числа 0 через Math.Atan и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Atan\s*\(""", "Нужен Math.Atan(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
