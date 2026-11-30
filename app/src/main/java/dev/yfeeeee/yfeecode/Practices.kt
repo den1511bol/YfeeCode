@@ -359,7 +359,9 @@ object Practices {
             Practice("html49", "Короткая цитата q", "Оформи короткую цитату «Привет» тегом q.", "", Lang.HTML,
                 listOf(must("""<q[\s>][\s\S]*</q>""", "Нужен тег <q>…</q>"), must("""<q>\s*Привет\s*</q>""", "Внутри q должно быть слово Привет"))),
             Practice("html50", "Вывод программы samp", "Оформи вывод программы «OK» тегом samp.", "", Lang.HTML,
-                listOf(must("""<samp[\s>][\s\S]*</samp>""", "Нужен тег <samp>…</samp>"), must("""<samp>\s*OK\s*</samp>""", "Внутри samp должно быть слово OK")))
+                listOf(must("""<samp[\s>][\s\S]*</samp>""", "Нужен тег <samp>…</samp>"), must("""<samp>\s*OK\s*</samp>""", "Внутри samp должно быть слово OK"))),
+            Practice("html51", "Переменная var", "Оформи имя переменной x тегом var.", "", Lang.HTML,
+                listOf(must("""<var[\s>][\s\S]*</var>""", "Нужен тег <var>…</var>"), must("""<var>\s*x\s*</var>""", "Внутри var должна быть буква x")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
