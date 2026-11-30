@@ -50,7 +50,7 @@ fun matchBracket(t: String, cur: Int): Pair<Int, Int>? {
 
 /** Custom editor: does not use the system keyboard at all. */
 @Composable
-fun CodeEditor(state: EditorState, modifier: Modifier = Modifier) {
+fun CodeEditor(state: EditorState, modifier: Modifier = Modifier, fx: TypingFxState? = null) {
     val vScroll = rememberScrollState()
     val hScroll = rememberScrollState()
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -63,6 +63,21 @@ fun CodeEditor(state: EditorState, modifier: Modifier = Modifier) {
     val lineCount = state.text.count { it == '\n' } + 1
     val gutter = remember(lineCount) { (1..lineCount).joinToString("\n") }
 
+    // typing effects: caret position inside the editor box (px), read only on a key press
+    if (fx != null) DisposableEffect(fx, state) {
+        fx.caretFn = {
+            val l = layout
+            if (l != null && state.cursor <= l.layoutInput.text.length) {
+                val r = l.getCursorRect(state.cursor)
+                Offset(
+                    with(density) { 40.dp.toPx() } + r.left - hScroll.value,
+                    with(density) { 6.dp.toPx() } + r.top - vScroll.value
+                )
+            } else null
+        }
+        onDispose { fx.caretFn = null }
+    }
+
     // keep the caret visible while typing
     LaunchedEffect(state.cursor, state.text, layout) {
         val l = layout ?: return@LaunchedEffect
@@ -73,6 +88,8 @@ fun CodeEditor(state: EditorState, modifier: Modifier = Modifier) {
         else if (bottom > vScroll.value + viewportH) vScroll.scrollTo(bottom - viewportH)
         val left = r.left.toInt()
         if (left < hScroll.value) hScroll.scrollTo(maxOf(0, left - 40))
+        // spawn particles only when the layout matches the current text (fresh caret position)
+        if (l.layoutInput.text.text == state.text) fx?.spawnPending()
     }
 
     Row(

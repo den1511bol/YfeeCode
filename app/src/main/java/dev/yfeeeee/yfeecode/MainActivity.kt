@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
         Settings.load(this)
+        TypingFxPrefs.load(this)
         val store = FileStore(this)
         val term = TerminalState(this, store)
         setContent {
