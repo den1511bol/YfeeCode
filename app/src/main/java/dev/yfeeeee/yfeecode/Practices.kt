@@ -353,7 +353,9 @@ object Practices {
             Practice("html48", "Определение термина dfn", "Выдели вводимый термин «HTML» тегом dfn.", "", Lang.HTML,
                 listOf(must("""<dfn[\s>][\s\S]*</dfn>""", "Нужен тег <dfn>…</dfn>"), must("""<dfn>\s*HTML\s*</dfn>""", "Внутри dfn должно быть слово HTML"))),
             Practice("html49", "Короткая цитата q", "Оформи короткую цитату «Привет» тегом q.", "", Lang.HTML,
-                listOf(must("""<q[\s>][\s\S]*</q>""", "Нужен тег <q>…</q>"), must("""<q>\s*Привет\s*</q>""", "Внутри q должно быть слово Привет")))
+                listOf(must("""<q[\s>][\s\S]*</q>""", "Нужен тег <q>…</q>"), must("""<q>\s*Привет\s*</q>""", "Внутри q должно быть слово Привет"))),
+            Practice("html50", "Вывод программы samp", "Оформи вывод программы «OK» тегом samp.", "", Lang.HTML,
+                listOf(must("""<samp[\s>][\s\S]*</samp>""", "Нужен тег <samp>…</samp>"), must("""<samp>\s*OK\s*</samp>""", "Внутри samp должно быть слово OK")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
