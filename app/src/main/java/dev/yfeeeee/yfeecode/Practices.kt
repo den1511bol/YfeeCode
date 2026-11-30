@@ -459,7 +459,9 @@ object Practices {
             Practice("css49", "Запретить растягивание resize", "Для textarea запрети растягивание поля мышью: resize со значением none.", "", Lang.CSS,
                 listOf(must("""textarea\s*\{""", "Нужен селектор textarea"), must("""resize\s*:\s*none""", "Добавь resize: none"))),
             Practice("css50", "Красная строка text-indent", "Для p сделай отступ первой строки абзаца: text-indent со значением 20px.", "", Lang.CSS,
-                listOf(must("""p\s*\{""", "Нужен селектор p"), must("""text-indent\s*:\s*20px""", "Добавь text-indent: 20px")))
+                listOf(must("""p\s*\{""", "Нужен селектор p"), must("""text-indent\s*:\s*20px""", "Добавь text-indent: 20px"))),
+            Practice("css51", "Модель коробки box-sizing", "Для .card включи расчёт размера вместе с рамкой и отступами: box-sizing со значением border-box.", "", Lang.CSS,
+                listOf(must("""\.card\s*\{""", "Нужен селектор .card"), must("""box-sizing\s*:\s*border-box""", "Добавь box-sizing: border-box")))
         ),
         "cpp" to listOf(
             Practice("cpp1", "Hello, C++", "Напиши программу, которая выводит Hello.", "", Lang.CPP,
