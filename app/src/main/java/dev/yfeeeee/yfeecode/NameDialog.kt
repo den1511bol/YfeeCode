@@ -39,7 +39,7 @@ fun NameDialog(title: String, initial: String = "", onOk: (String) -> Unit, onCa
                 onCmd = { c ->
                     when (c) {
                         Cmd.BACK -> if (value.isNotEmpty()) { value = value.dropLast(1); fxc.typed(FxKind.BACK) }
-                        Cmd.ENTER -> if (value.isNotBlank()) { fxc.typed(FxKind.ENTER); onOk(value.trim()) }
+                        Cmd.ENTER -> if (value.isNotBlank()) onOk(value.trim()) // no ENTER sound: the dialog closes at once and would cut it off
                         else -> {}
                     }
                 }

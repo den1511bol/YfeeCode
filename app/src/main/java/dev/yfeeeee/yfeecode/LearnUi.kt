@@ -239,7 +239,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
     val ext = when (c.id) { "py", "bots" -> "py"; "js" -> "js"; "html" -> "html"; "css" -> "css"; "cpp" -> "cpp"; "cs" -> "cs"; else -> "txt" }
     // fresh state for each exercise; "find the mistake" exercises start with the broken line
     val state = remember(c.id, round) {
-        EditorState(java.io.File(ctx.cacheDir, "learn_answer.$ext"), queue.firstOrNull()?.prefill ?: "")
+        EditorState(java.io.File(ctx.cacheDir, "learn_answer.$ext"), queue.firstOrNull()?.prefill ?: "", autoTag = false)
             .also { it.moveTo(it.text.length) }
     }
     var result by remember { mutableStateOf<Boolean?>(null) }
@@ -254,7 +254,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
         val ok = when (ex.kind) {
             Kind.BUILD -> Checker.built(picked.map { ex.blocks[it] }, ex)
             Kind.CHOICE -> picked.firstOrNull()?.let { ex.blocks[it] == ex.answers[0] } == true
-            else -> Checker.typed(state.text, ex)
+            else -> Checker.typed(state.text, ex, python = c.id == "py" || c.id == "bots")
         }
         result = ok
         if (ok) solved++ else { mistakes++; missed.add(ex.prompt.lines().first().take(60)) }
@@ -384,9 +384,9 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
                         when (cmd) {
                             Cmd.BACK -> fxc.track(state, FxKind.BACK) { state.backspace() }
                             Cmd.ENTER -> {
-                                // one-line answers: Enter checks; multi-line answers, blocks (line ends with ":"): new line with auto-indent
-                                val multi = ex.answers.any { it.contains('\n') } || state.text.contains('\n') || state.text.trimEnd().endsWith(":")
-                                if (!multi) { if (state.text.isNotBlank()) { fxc.typed(FxKind.ENTER); check() } }
+                                // one-line answers: Enter checks; multi-line answers: new line with auto-indent
+                                val multi = ex.answers.any { it.contains('\n') }
+                                if (!multi) { if (state.text.isNotBlank()) { fxc.typed(FxKind.ENTER); fxc.fx.spawnAt(null); check() } }
                                 else fxc.track(state, FxKind.ENTER) { state.enter() }
                             }
                             Cmd.TAB -> fxc.track(state, FxKind.KEY) { state.tab() }

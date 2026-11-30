@@ -48,9 +48,25 @@ object Checker {
 
     private fun tokens(s: String) = tok.findAll(s.trim().replace('\'', '"')).map { it.value }.toList()
 
-    fun typed(input: String, ex: Exercise): Boolean {
+    /** Python multi-line answer: tokens per non-empty line plus nesting level derived from indentation (2 and 4 spaces are equal). */
+    private fun lineShape(s: String): List<Pair<Int, List<String>>> {
+        val stack = ArrayList<Int>()
+        val out = ArrayList<Pair<Int, List<String>>>()
+        for (raw in s.replace("\t", "    ").split("\n")) {
+            if (raw.isBlank()) continue
+            val ind = raw.length - raw.trimStart().length
+            while (stack.isNotEmpty() && stack.last() > ind) stack.removeAt(stack.size - 1)
+            if (stack.isEmpty() || stack.last() < ind) stack.add(ind)
+            out.add(Pair(stack.size - 1, tokens(raw)))
+        }
+        return out
+    }
+
+    fun typed(input: String, ex: Exercise, python: Boolean = false): Boolean {
         val t = tokens(input)
-        return ex.answers.any { tokens(it) == t }
+        return ex.answers.any { a ->
+            if (python && a.contains('\n')) lineShape(a) == lineShape(input) else tokens(a) == t
+        }
     }
 
     fun built(selected: List<String>, ex: Exercise) = selected == ex.answers

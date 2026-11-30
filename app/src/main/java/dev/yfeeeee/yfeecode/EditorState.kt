@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 
-class EditorState(val file: File, initial: String) {
+class EditorState(val file: File, initial: String, val autoTag: Boolean = true) {
     var text by mutableStateOf(initial)
         private set
     var cursor by mutableStateOf(0)
@@ -240,7 +240,7 @@ class EditorState(val file: File, initial: String) {
             undo.removeLastOrNull(); cursor += 1; return // step over auto-closed char
         }
         // HTML: typing ">" of an opening tag also writes the closing tag (Developer: @yfeeeee)
-        if (autoFix && lang == Lang.HTML && s == ">") {
+        if (autoTag && autoFix && lang == Lang.HTML && s == ">") {
             val before = text.substring(0, cursor)
             val lt = before.lastIndexOf('<')
             if (lt >= 0 && before.indexOf('>', lt) < 0) {
