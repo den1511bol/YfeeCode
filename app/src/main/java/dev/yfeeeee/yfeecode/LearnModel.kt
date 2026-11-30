@@ -11,7 +11,9 @@ data class Exercise(
     /** BUILD: tokens in the right order. TYPE: accepted variants (compared token by token). */
     val answers: List<String>,
     val blocks: List<String> = emptyList(),
-    val explain: String = ""
+    val explain: String = "",
+    /** TYPE: text the answer field starts with (for "find the mistake": the broken line). */
+    val prefill: String = ""
 )
 
 data class Lesson(val title: String, val theory: String, val exercises: List<Exercise>)
@@ -39,7 +41,7 @@ fun gap(prompt: String, template: String, answers: String, extra: String = "", e
 
 /** Find the mistake: the learner types the corrected line. */
 fun fix(prompt: String, broken: String, vararg answers: String, explain: String = ""): Exercise =
-    type(prompt + "\n\n" + broken, *answers, explain = explain)
+    type(prompt + "\n\n" + broken, *answers, explain = explain).copy(prefill = broken)
 
 object Checker {
     private val tok = Regex("[A-Za-z_0-9]+|[^\\sA-Za-z_0-9]")

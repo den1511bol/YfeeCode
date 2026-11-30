@@ -23,7 +23,14 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,6 +77,9 @@ private val sparkColors = intArrayOf(
 class TypingFxState {
     /** Returns caret position inside the editor box in px, or null (set by CodeEditor). */
     var caretFn: (() -> Offset?)? = null
+
+    /** Spawn point (px) when there is no caret, set by TypingFxBox; null means a fixed default point. */
+    var fallback: Offset? = null
 
     /** Spawns particles for the pending key using the current caretFn (null caret: fallback point). */
     fun spawnPending() { if (pending != null) spawnAt(caretFn?.invoke()) }
@@ -129,7 +139,7 @@ class TypingFxState {
         val kind = pending ?: return
         pending = null
         val density = dens
-        val c = caret ?: Offset(120f * density, 120f * density)
+        val c = caret ?: fallback ?: Offset(120f * density, 120f * density)
         val big = kind != FxKind.KEY
         val n = if (big) 14 else 7
         for (i in 0 until n) {
@@ -341,5 +351,73 @@ class TypingSounds {
             out[i] = (v * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
         }
         return out
+    }
+}
+
+
+/**
+ * Shared hook-up of typing effects for any screen with DevKeyboard (developer: @yfeeeee).
+ * Create with rememberTypingFxController(), call typed(kind) after a key really changed something,
+ * and wrap the content in TypingFxBox(controller) to get shake and particles.
+ */
+class TypingFxController internal constructor(
+    val fx: TypingFxState,
+    private val sounds: TypingSounds,
+    private val density: Float
+) {
+    /** Effect and sound for one key (does nothing while effects are off). */
+    fun typed(kind: FxKind) {
+        if (!TypingFxPrefs.enabled) return
+        fx.fire(kind, density)
+        if (TypingFxPrefs.sfx) sounds.play(kind)
+        // no editor caret on this screen: spawn particles right away at the fallback point
+        if (fx.caretFn == null) fx.spawnAt(null)
+    }
+
+    /** Runs [action] and fires the effect only if the editor text or cursor really changed. */
+    fun track(state: EditorState, kind: FxKind, action: () -> Unit) {
+        val t0 = state.text
+        val c0 = state.cursor
+        action()
+        if (state.text != t0 || state.cursor != c0) typed(kind)
+    }
+
+    /** Key kind for a typed string: a single space is SPACE, anything else KEY. */
+    fun kindOf(t: String): FxKind = if (t == " ") FxKind.SPACE else FxKind.KEY
+}
+
+@Composable
+fun rememberTypingFxController(): TypingFxController {
+    val fx = remember { TypingFxState() }
+    val sounds = remember { TypingSounds() }
+    val density = LocalDensity.current.density
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    // release audio tracks when the app goes to background; they are rebuilt lazily on the next key press
+    DisposableEffect(lifecycle, sounds) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sounds.release()
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs); sounds.release() }
+    }
+    return remember(fx, sounds, density) { TypingFxController(fx, sounds, density) }
+}
+
+/** Box with shake and particle overlay over [content]. Give it a definite size (weight, height, fillMaxSize). */
+@Composable
+fun TypingFxBox(
+    fxc: TypingFxController,
+    modifier: Modifier = Modifier,
+    shake: Boolean = true,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val fx = fxc.fx
+    val on = TypingFxPrefs.enabled
+    val edge = with(LocalDensity.current) { 24.dp.toPx() }
+    Box(modifier.onSizeChanged { fx.fallback = Offset(it.width * 0.3f, (it.height - edge).coerceAtLeast(0f)) }) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            if (on && shake) { translationX = fx.shakeX(); translationY = fx.shakeY(); fx.frame }
+        }) { content() }
+        if (on) TypingFxOverlay(fx, Modifier.fillMaxSize())
     }
 }

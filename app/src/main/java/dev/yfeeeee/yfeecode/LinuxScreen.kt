@@ -137,9 +137,11 @@ fun LinuxScreen(store: FileStore) {
         }
         return
     }
+    val fxc = rememberTypingFxController()
     Column(Modifier.fillMaxSize().background(Color.Black)) {
+        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth(), shake = false) {
         AndroidView(
-            modifier = Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = "Терминал Linux" },
+            modifier = Modifier.fillMaxSize().semantics { contentDescription = "Терминал Linux" },
             factory = { c ->
                 val v = TerminalView(c, null)
                 v.setTerminalViewClient(LinuxTerm.viewClient)
@@ -154,6 +156,7 @@ fun LinuxScreen(store: FileStore) {
             },
             update = { LinuxTerm.view = it }
         )
+        }
         val kbOn = remember { mutableStateOf(true) }
         Row(Modifier.fillMaxWidth().background(Color(0xFF1A0707)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             LinuxTerm.sessions.forEachIndexed { i, sess ->
@@ -271,6 +274,7 @@ fun LinuxScreen(store: FileStore) {
                         sess.write("\u001b[C"); LinuxTerm.pending.setLength(LinuxTerm.pending.length - 1)
                     }
                     else sess.write(t)
+                    fxc.typed(fxc.kindOf(t))
                 }
             },
             onCmd = { c ->
@@ -291,6 +295,12 @@ fun LinuxScreen(store: FileStore) {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.primaryClip?.getItemAt(0)?.text?.toString()?.let { sess.write(it) }
                     }
+                }
+                if (sess != null) when (c) {
+                    Cmd.BACK -> fxc.typed(FxKind.BACK)
+                    Cmd.ENTER -> fxc.typed(FxKind.ENTER)
+                    Cmd.TAB -> fxc.typed(FxKind.KEY)
+                    else -> {}
                 }
             }
         )

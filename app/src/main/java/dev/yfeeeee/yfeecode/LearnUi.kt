@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -230,7 +231,17 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
     var mistakes by remember { mutableIntStateOf(0) }
     var gained by remember { mutableIntStateOf(0) }
     val picked = remember { mutableStateListOf<Int>() }
-    var input by remember { mutableStateOf("") }
+    // answer field for TYPE exercises: the same editor engine as in practices (indent, auto-close, auto-space)
+    val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
+    val fxc = rememberTypingFxController()
+    var round by remember { mutableIntStateOf(0) }
+    val ext = when (c.id) { "py", "bots" -> "py"; "js" -> "js"; "html" -> "html"; "css" -> "css"; "cpp" -> "cpp"; "cs" -> "cs"; else -> "txt" }
+    // fresh state for each exercise; "find the mistake" exercises start with the broken line
+    val state = remember(c.id, round) {
+        EditorState(java.io.File(ctx.cacheDir, "learn_answer.$ext"), queue.firstOrNull()?.prefill ?: "")
+            .also { it.moveTo(it.text.length) }
+    }
     var result by remember { mutableStateOf<Boolean?>(null) }
     var hint by remember { mutableStateOf("") }
     val missed = remember { mutableStateListOf<String>() }
@@ -243,7 +254,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
         val ok = when (ex.kind) {
             Kind.BUILD -> Checker.built(picked.map { ex.blocks[it] }, ex)
             Kind.CHOICE -> picked.firstOrNull()?.let { ex.blocks[it] == ex.answers[0] } == true
-            else -> Checker.typed(input, ex)
+            else -> Checker.typed(state.text, ex)
         }
         result = ok
         if (ok) solved++ else { mistakes++; missed.add(ex.prompt.lines().first().take(60)) }
@@ -252,7 +263,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
     fun next() {
         val cur = queue.removeAt(0)
         if (result == false) queue.add(cur)
-        picked.clear(); input = ""; result = null; hint = ""
+        picked.clear(); round++; result = null; hint = ""
         if (queue.isEmpty()) {
             gained = 10 + (total - mistakes).coerceAtLeast(0) * 2
             prog.complete(c.id, idx, gained)
@@ -326,11 +337,13 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
                             }
                         }
                     } else {
-                        Text(
-                            "$ " + input + if (result == null) "▏" else "", color = Violet, fontFamily = FontFamily.Monospace, fontSize = 16.sp,
-                            modifier = Modifier.fillMaxWidth().background(Color(0xFF0D0404), RoundedCornerShape(12.dp))
-                                .border(1.dp, Color(0x55B91C1C), RoundedCornerShape(12.dp)).padding(14.dp)
-                        )
+                        TypingFxBox(
+                            fxc,
+                            Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF0D0404), RoundedCornerShape(12.dp))
+                                .border(1.dp, Color(0x55B91C1C), RoundedCornerShape(12.dp))
+                        ) {
+                            CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fxc.fx else null)
+                        }
                     }
                     result?.let { ok ->
                         Spacer(Modifier.height(16.dp))
@@ -357,7 +370,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
                         }
                     }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("💡 Подсказка", color = Muted, fontSize = 13.sp) }
                 }
-                val canCheck = if (ex.kind == Kind.BUILD || ex.kind == Kind.CHOICE) picked.isNotEmpty() else input.isNotBlank()
+                val canCheck = if (ex.kind == Kind.BUILD || ex.kind == Kind.CHOICE) picked.isNotEmpty() else state.text.isNotBlank()
                 Button(
                     onClick = { if (result == null) check() else next() },
                     enabled = result != null || canCheck,
@@ -366,12 +379,24 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
                         containerColor = when (result) { true -> Good; false -> Bad; null -> Violet }, contentColor = Color.Black)
                 ) { Text(if (result == null) "Проверить" else "Дальше") }
                 if (ex.kind == Kind.TYPE && result == null) DevKeyboard(
-                    onText = { input += it.replace("()", "(").replace("[]", "[").replace("{}", "{").replace("<>", "<") },
+                    onText = { t -> fxc.track(state, fxc.kindOf(t)) { state.insert(t) } },
                     onCmd = { cmd ->
                         when (cmd) {
-                            Cmd.BACK -> input = input.dropLast(1)
-                            Cmd.ENTER -> if (input.isNotBlank()) check()
-                            Cmd.TAB -> input += "    "
+                            Cmd.BACK -> fxc.track(state, FxKind.BACK) { state.backspace() }
+                            Cmd.ENTER -> {
+                                // one-line answers: Enter checks; multi-line answers, blocks (line ends with ":"): new line with auto-indent
+                                val multi = ex.answers.any { it.contains('\n') } || state.text.contains('\n') || state.text.trimEnd().endsWith(":")
+                                if (!multi) { if (state.text.isNotBlank()) { fxc.typed(FxKind.ENTER); check() } }
+                                else fxc.track(state, FxKind.ENTER) { state.enter() }
+                            }
+                            Cmd.TAB -> fxc.track(state, FxKind.KEY) { state.tab() }
+                            Cmd.LEFT -> state.left()
+                            Cmd.RIGHT -> state.right()
+                            Cmd.UP -> state.up()
+                            Cmd.DOWN -> state.down()
+                            Cmd.HOME -> state.home()
+                            Cmd.END -> state.end()
+                            Cmd.PASTE -> clip.getText()?.text?.let { p -> fxc.track(state, FxKind.KEY) { state.insert(p) } }
                             else -> {}
                         }
                     }
