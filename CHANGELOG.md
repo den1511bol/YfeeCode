@@ -591,3 +591,4 @@
 - v5-N232: практика js59 Array.from (331 практика). Автор: @yfeeeee.
 - v5-N233: практика py59 метод rpartition (332 практики). Автор: @yfeeeee.
 - v5-N234: практика cpp57 std::fmod (333 практики). Автор: @yfeeeee.
+- v5-N235: практика cs56 Math.Tanh (334 практики). Автор: @yfeeeee.

@@ -711,7 +711,8 @@ object Practices {
             Practice("cs52", "Арксинус Math.Asin", "Выведи арксинус числа 0 через Math.Asin и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Asin\s*\(""", "Нужен Math.Asin(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs53", "Арккосинус Math.Acos", "Выведи арккосинус числа 1 через Math.Acos и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Acos\s*\(""", "Нужен Math.Acos(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
             Practice("cs54", "Гиперболический синус Math.Sinh", "Выведи гиперболический синус числа 0 через Math.Sinh и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Sinh\s*\(""", "Нужен Math.Sinh(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
-            Practice("cs55", "Гиперболический косинус Math.Cosh", "Выведи гиперболический косинус числа 0 через Math.Cosh и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Cosh\s*\(""", "Нужен Math.Cosh(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
+            Practice("cs55", "Гиперболический косинус Math.Cosh", "Выведи гиперболический косинус числа 0 через Math.Cosh и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Cosh\s*\(""", "Нужен Math.Cosh(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine"))),
+            Practice("cs56", "Гиперболический тангенс Math.Tanh", "Выведи гиперболический тангенс числа 0 через Math.Tanh и Console.WriteLine.", "", Lang.CSHARP, listOf(must("""Math\.Tanh\s*\(""", "Нужен Math.Tanh(x)"), must("""Console\.WriteLine\s*\(""", "Выведи результат через Console.WriteLine")))
         )
     )
 }
