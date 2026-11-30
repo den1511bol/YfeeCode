@@ -52,7 +52,23 @@ jobs:
           cp "$(find /tmp/deb/libandroid-shmem -type f -name 'libandroid-shmem.so*' | head -1)" $out/libandroid-shmem.so
           ls -l $out
 
+      # The signing key lives only in repository secrets (never in git). Without it the build must stop:
+      # an APK signed with a random runner key could not be installed over the user's app.
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.YFEECODE_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.YFEECODE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::Secrets YFEECODE_KEYSTORE_B64 and YFEECODE_KEYSTORE_PASSWORD are not set"
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/yfeecode.jks"
+          echo "YFEECODE_KEYSTORE=$RUNNER_TEMP/yfeecode.jks" >> "$GITHUB_ENV"
+
       - name: Build debug APK
+        env:
+          YFEECODE_KEYSTORE_PASSWORD: ${{ secrets.YFEECODE_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
