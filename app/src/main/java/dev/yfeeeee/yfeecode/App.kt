@@ -399,7 +399,16 @@ fun EditorScreen(
     val fx = remember { TypingFxState() }
     val sounds = remember { TypingSounds() }
     val fxDensity = LocalDensity.current.density
-    DisposableEffect(Unit) { onDispose { sounds.release() } }
+    val fxCtx = LocalContext.current
+    // release audio tracks when the app goes to background; they are rebuilt lazily on the next key press
+    DisposableEffect(Unit) {
+        val lc = (fxCtx as? androidx.activity.ComponentActivity)?.lifecycle
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) sounds.release()
+        }
+        lc?.addObserver(obs)
+        onDispose { lc?.removeObserver(obs); sounds.release() }
+    }
     fun typed(kind: FxKind) {
         if (!TypingFxPrefs.enabled) return
         fx.fire(kind, fxDensity)
@@ -556,8 +565,7 @@ fun EditorScreen(
         if (showKb) DevKeyboard(
             onText = { t ->
                 if (findOpen) { if (focusRepl) replQ += t else findQ += t }
-                else state.insert(t)
-                typed(if (t == " ") FxKind.SPACE else FxKind.KEY)
+                else { state.insert(t); typed(if (t == " ") FxKind.SPACE else FxKind.KEY) }
             },
             onCmd = { c ->
                 if (findOpen && (c == Cmd.BACK || c == Cmd.ENTER || c == Cmd.PASTE)) {
@@ -569,7 +577,11 @@ fun EditorScreen(
                     }
                     if (focusRepl) replQ = nv else findQ = nv
                 } else when (c) {
-                    Cmd.BACK -> { state.backspace(); typed(FxKind.BACK) }
+                    Cmd.BACK -> {
+                        val t0 = state.text; val c0 = state.cursor
+                        state.backspace()
+                        if (state.text != t0 || state.cursor != c0) typed(FxKind.BACK)
+                    }
                     Cmd.ENTER -> { state.enter(); typed(FxKind.ENTER) }
                     Cmd.TAB -> { state.tab(); typed(FxKind.KEY) }
                     Cmd.LEFT -> state.left()

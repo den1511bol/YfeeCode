@@ -64,7 +64,7 @@ fun CodeEditor(state: EditorState, modifier: Modifier = Modifier, fx: TypingFxSt
     val gutter = remember(lineCount) { (1..lineCount).joinToString("\n") }
 
     // typing effects: caret position inside the editor box (px), read only on a key press
-    if (fx != null) SideEffect {
+    if (fx != null) DisposableEffect(fx, state) {
         fx.caretFn = {
             val l = layout
             if (l != null && state.cursor <= l.layoutInput.text.length) {
@@ -75,6 +75,7 @@ fun CodeEditor(state: EditorState, modifier: Modifier = Modifier, fx: TypingFxSt
                 )
             } else null
         }
+        onDispose { fx.caretFn = null }
     }
 
     // keep the caret visible while typing
@@ -87,6 +88,8 @@ fun CodeEditor(state: EditorState, modifier: Modifier = Modifier, fx: TypingFxSt
         else if (bottom > vScroll.value + viewportH) vScroll.scrollTo(bottom - viewportH)
         val left = r.left.toInt()
         if (left < hScroll.value) hScroll.scrollTo(maxOf(0, left - 40))
+        // spawn particles only when the layout matches the current text (fresh caret position)
+        if (l.layoutInput.text.text == state.text) fx?.spawnPending()
     }
 
     Row(

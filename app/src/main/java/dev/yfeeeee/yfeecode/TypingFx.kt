@@ -4,6 +4,7 @@ package dev.yfeeeee.yfeecode
 import android.content.Context
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Matrix
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.AudioAttributes
@@ -16,6 +17,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +71,9 @@ class TypingFxState {
     /** Returns caret position inside the editor box in px, or null (set by CodeEditor). */
     var caretFn: (() -> Offset?)? = null
 
+    /** Spawns particles for the pending key using the current caretFn (null caret: fallback point). */
+    fun spawnPending() { if (pending != null) spawnAt(caretFn?.invoke()) }
+
     var frame by mutableLongStateOf(0L)
         private set
     var version by mutableIntStateOf(0)
@@ -83,6 +91,7 @@ class TypingFxState {
     private var seed = 12345
     private var dens = 1f
     private var lastNanos = 0L
+    private var pending: FxKind? = null
 
     var word: String? = null
         private set
@@ -104,7 +113,23 @@ class TypingFxState {
             age = FloatArray(MAX_P); life = FloatArray(MAX_P); size = FloatArray(MAX_P); col = IntArray(MAX_P)
         }
         dens = density
-        val c = caretFn?.invoke() ?: Offset(120f * density, 120f * density)
+        pending = kind
+        val big = kind != FxKind.KEY
+        if (big) {
+            word = when (kind) { FxKind.BACK -> "BACKSPACE"; FxKind.SPACE -> "SPACE"; else -> "ENTER" }
+            wordAge = 0f
+        }
+        shakeAmp = (if (big) 4f else 2f) * density
+        shakeAge = 0f
+        version++
+    }
+
+    /** Spawns particles for the pending key at the actual caret position (called after layout update). */
+    fun spawnAt(caret: Offset?) {
+        val kind = pending ?: return
+        pending = null
+        val density = dens
+        val c = caret ?: Offset(120f * density, 120f * density)
         val big = kind != FxKind.KEY
         val n = if (big) 14 else 7
         for (i in 0 until n) {
@@ -120,12 +145,6 @@ class TypingFxState {
             col[count] = sparkColors[(rnd() * sparkColors.size).toInt().coerceIn(0, sparkColors.lastIndex)]
             count++
         }
-        if (big) {
-            word = when (kind) { FxKind.BACK -> "BACKSPACE"; FxKind.SPACE -> "SPACE"; else -> "ENTER" }
-            wordAge = 0f
-        }
-        shakeAmp = (if (big) 4f else 2f) * density
-        shakeAge = 0f
         version++
     }
 
@@ -170,14 +189,25 @@ class TypingFxState {
 /** Overlay with particles and the big word. It does not intercept touches (no pointerInput/clickable). */
 @Composable
 fun TypingFxOverlay(fx: TypingFxState, modifier: Modifier = Modifier.fillMaxSize()) {
-    // one loop coroutine: restarted on each new key press, ends when nothing is left to animate
-    LaunchedEffect(fx.version) {
+    // one loop coroutine per fx: runs frames while there is something to animate, then waits for the next key press
+    LaunchedEffect(fx) {
+        var seen = -1
         while (true) {
-            var more = true
-            withFrameNanos { more = fx.step(it) }
-            if (!more) break
+            if (!fx.active && fx.version == seen) {
+                snapshotFlow { fx.version }.first { it != seen }
+            }
+            seen = fx.version
+            withFrameNanos { fx.step(it) }
         }
     }
+    val shader = remember {
+        LinearGradient(
+            0f, 0f, 1f, 0f,
+            intArrayOf(0xFFFF3B3B.toInt(), 0xFFFFE94A.toInt(), 0xFF4ADE80.toInt(), 0xFF38BDF8.toInt(), 0xFFA78BFA.toInt(), 0xFFFF3B3B.toInt()),
+            null, Shader.TileMode.MIRROR
+        )
+    }
+    val shaderMatrix = remember { Matrix() }
     val paint = androidx.compose.runtime.remember {
         Paint().apply {
             isAntiAlias = false
@@ -185,7 +215,7 @@ fun TypingFxOverlay(fx: TypingFxState, modifier: Modifier = Modifier.fillMaxSize
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
     }
-    Canvas(modifier) {
+    Canvas(modifier.clipToBounds()) {
         fx.frame // read: redraw on each step
         fx.drawParticles(this)
         val w = fx.word
@@ -194,7 +224,7 @@ fun TypingFxOverlay(fx: TypingFxState, modifier: Modifier = Modifier.fillMaxSize
             val grow = 1f - exp(-7f * p)
             val scale = 0.6f + 0.7f * grow
             val alpha = (1f - p * p * p).coerceIn(0f, 1f)
-            val base = 56f.dpPx(this)
+            val base = minOf(56f.dpPx(this), size.width / (w.length * 0.6f * 1.3f))
             paint.textSize = base
             val tw = paint.measureText(w)
             val shift = fx.wordAge * 0.6f
@@ -209,11 +239,10 @@ fun TypingFxOverlay(fx: TypingFxState, modifier: Modifier = Modifier.fillMaxSize
                 paint.shader = null
                 paint.color = Color(0xFF000000).copy(alpha = alpha).toArgb()
                 nc.drawText(w, x + 4f, y + 4f, paint)
-                paint.shader = LinearGradient(
-                    x + shift, 0f, x + shift + tw, 0f,
-                    intArrayOf(0xFFFF3B3B.toInt(), 0xFFFFE94A.toInt(), 0xFF4ADE80.toInt(), 0xFF38BDF8.toInt(), 0xFFA78BFA.toInt(), 0xFFFF3B3B.toInt()),
-                    null, Shader.TileMode.MIRROR
-                )
+                shaderMatrix.setScale(tw, 1f)
+                shaderMatrix.postTranslate(x + shift, 0f)
+                shader.setLocalMatrix(shaderMatrix)
+                paint.shader = shader
                 paint.alpha = (alpha * 255).toInt()
                 nc.drawText(w, x, y, paint)
                 nc.restore()
@@ -233,15 +262,21 @@ class TypingSounds {
 
     fun play(kind: FxKind) {
         if (failed) return
+        val i = kind.ordinal
+        var t = tracks[i]
+        if (t == null) {
+            t = try { build(kind) } catch (e: Throwable) { failed = true; return }
+            if (t == null) return // not initialized: skip this time, nothing is stored
+            tracks[i] = t
+        }
         try {
-            val i = kind.ordinal
-            var t = tracks[i]
-            if (t == null) { t = build(kind); tracks[i] = t }
             t.stop()
             t.reloadStaticData()
             t.play()
         } catch (e: Throwable) {
-            failed = true
+            // one-off failure: drop this track, it is rebuilt on the next press
+            try { t.release() } catch (e2: Throwable) { }
+            tracks[i] = null
         }
     }
 
@@ -252,13 +287,13 @@ class TypingSounds {
         }
     }
 
-    private fun build(kind: FxKind): AudioTrack {
+    private fun build(kind: FxKind): AudioTrack? {
         val pcm = synth(kind)
         val bytes = pcm.size * 2
         val t = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
@@ -272,7 +307,11 @@ class TypingSounds {
             .setBufferSizeInBytes(bytes)
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
-        t.write(pcm, 0, pcm.size)
+        val written = t.write(pcm, 0, pcm.size)
+        if (written <= 0 || t.state != AudioTrack.STATE_INITIALIZED) {
+            try { t.release() } catch (e: Throwable) { }
+            return null
+        }
         return t
     }
 
