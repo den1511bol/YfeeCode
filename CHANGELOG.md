@@ -574,3 +574,4 @@
 - v5-N215: практика py56 метод removeprefix (314 практики). Автор: @yfeeeee.
 - v5-N216: практика cpp54 std::isspace (315 практик). Автор: @yfeeeee.
 - v5-N217: практика cs53 Math.Acos (316 практик). Автор: @yfeeeee.
+- v5-N218: практика html52 тег bdo (317 практик). Автор: @yfeeeee.
