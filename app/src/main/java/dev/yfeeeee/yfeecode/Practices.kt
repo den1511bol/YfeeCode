@@ -275,7 +275,9 @@ object Practices {
             Practice("js57", "Это массив Array.isArray", "Выведи через console.log, является ли значение [1, 2, 3] массивом, через Array.isArray.", "", Lang.JS,
                 listOf(must("""Array\.isArray\s*\(""", "Нужен вызов Array.isArray(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
             Practice("js58", "Целое число Number.isInteger", "Выведи через console.log, является ли число 5.5 целым, через Number.isInteger.", "", Lang.JS,
-                listOf(must("""Number\.isInteger\s*\(""", "Нужен вызов Number.isInteger(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
+                listOf(must("""Number\.isInteger\s*\(""", "Нужен вызов Number.isInteger(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log"))),
+            Practice("js59", "Строка в массив Array.from", "Преврати строку \"abc\" в массив символов через Array.from и выведи его через console.log.", "", Lang.JS,
+                listOf(must("""Array\.from\s*\(""", "Нужен вызов Array.from(...)"), must("""console\.log\s*\(""", "Выведи результат через console.log")))
         ),
         "html" to listOf(
             Practice("html1", "Каркас страницы", "Собери каркас: DOCTYPE, html, head с title, body.", "", Lang.HTML,
