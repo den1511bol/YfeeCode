@@ -239,7 +239,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
     val ext = when (c.id) { "py", "bots" -> "py"; "js" -> "js"; "html" -> "html"; "css" -> "css"; "cpp" -> "cpp"; "cs" -> "cs"; else -> "txt" }
     // fresh state for each exercise; "find the mistake" exercises start with the broken line
     val state = remember(c.id, round) {
-        EditorState(java.io.File(ctx.cacheDir, "learn_answer.$ext"), queue.firstOrNull()?.prefill ?: "", autoTag = false)
+        EditorState(java.io.File(ctx.cacheDir, "learn_answer.$ext"), queue.firstOrNull()?.prefill ?: "", autoTag = false, smartBackspace = true)
             .also { it.moveTo(it.text.length) }
     }
     var result by remember { mutableStateOf<Boolean?>(null) }

@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 
-class EditorState(val file: File, initial: String, val autoTag: Boolean = true) {
+class EditorState(val file: File, initial: String, val autoTag: Boolean = true, val smartBackspace: Boolean = false) {
     var text by mutableStateOf(initial)
         private set
     var cursor by mutableStateOf(0)
@@ -262,6 +262,14 @@ class EditorState(val file: File, initial: String, val autoTag: Boolean = true) 
         snapshot()
         val prev = text[cursor - 1]
         val next = text.getOrNull(cursor)
+        if (smartBackspace && prev == ' ') {
+            val ls = text.lastIndexOf('\n', cursor - 1) + 1
+            val before = text.substring(ls, cursor)
+            if (before.all { it == ' ' }) {
+                val n = if (before.length % 4 == 0) 4 else before.length % 4
+                set(text.removeRange(cursor - n, cursor), cursor - n); return
+            }
+        }
         // delete an empty pair together: (|) -> |
         if (next != null && AutoFix.pairs[prev] == next) {
             set(text.removeRange(cursor - 1, cursor + 1), cursor - 1); return

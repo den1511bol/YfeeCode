@@ -19,7 +19,7 @@ fun botsLessons6(): List<Lesson> = listOf(
         choice("Зачем ensure_ascii=False?", "Чтобы русский текст не превращался в коды", "Чтобы файл был меньше", "Чтобы ускорить запись"),
         gap("Дополни: запиши данные в файл", "json.___(data, f, ensure_ascii=False)", "dump", "load|dumps2"),
         gap("Дополни: прочитай данные из файла", "data = json.___(f)", "load", "dump|read"),
-        fix("Исправь: режим записи это w", "with open(\"data.json\", \"r\", encoding=\"utf-8\") as f:\n    json.dump(data, f)", "with open(\"data.json\", \"w\", encoding=\"utf-8\") as f:", explain = "В режиме r файл только читают. Для записи нужен w."),
+        fix("Исправь: режим записи это w", "with open(\"data.json\", \"r\", encoding=\"utf-8\") as f:\n    json.dump(data, f)", "with open(\"data.json\", \"w\", encoding=\"utf-8\") as f:", "with open(\"data.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(data, f)", explain = "В режиме r файл только читают. Для записи нужен w."),
         build("Импортируй json", "import|json", "from|os"),
         build("Запиши данные в файл", "json|.|dump|(|data|,|f|,|ensure_ascii|=|False|)", "load|dumps"),
         type("Прочитай данные из файла f", "data = json.load(f)"),

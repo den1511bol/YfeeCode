@@ -62,6 +62,7 @@ object Checker {
         return out
     }
 
+    /** Line-by-line comparison (with indentation levels) only for Python when the answer contains a line break; otherwise plain token comparison. */
     fun typed(input: String, ex: Exercise, python: Boolean = false): Boolean {
         val t = tokens(input)
         return ex.answers.any { a ->
