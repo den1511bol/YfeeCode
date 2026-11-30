@@ -573,3 +573,4 @@
 - v5-N214: практика js56 метод endsWith (313 практик). Автор: @yfeeeee.
 - v5-N215: практика py56 метод removeprefix (314 практики). Автор: @yfeeeee.
 - v5-N216: практика cpp54 std::isspace (315 практик). Автор: @yfeeeee.
+- v5-N217: практика cs53 Math.Acos (316 практик). Автор: @yfeeeee.
