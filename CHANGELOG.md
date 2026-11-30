@@ -584,3 +584,4 @@
 - v5-N225: практика css53 свойство word-break (324 практики). Автор: @yfeeeee.
 - v5-N226: практика js58 Number.isInteger (325 практик). Автор: @yfeeeee.
 - v5-N227: практика py58 метод casefold (326 практик). Автор: @yfeeeee.
+- v5-N228: практика cpp56 std::isxdigit (327 практик). Автор: @yfeeeee.
