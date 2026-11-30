@@ -377,7 +377,9 @@ object Practices {
             Practice("html52", "Направление текста bdo", "Выведи слово «abc» справа налево тегом bdo с атрибутом dir=\"rtl\".", "", Lang.HTML,
                 listOf(must("""<bdo[\s>][\s\S]*</bdo>""", "Нужен тег <bdo>…</bdo>"), must("""<bdo\s[^>]*dir\s*=\s*["']rtl["']""", "Добавь атрибут dir=\"rtl\""))),
             Practice("html53", "Подсказки datalist", "Создай список подсказок тегом datalist с id=\"cities\" и одним вариантом option со значением Москва.", "", Lang.HTML,
-                listOf(must("""<datalist\s[^>]*id\s*=\s*["']cities["'][\s\S]*</datalist>""", "Нужен <datalist id=\"cities\">…</datalist>"), must("""<option\s[^>]*value\s*=\s*["']Москва["']""", "Добавь <option value=\"Москва\">")))
+                listOf(must("""<datalist\s[^>]*id\s*=\s*["']cities["'][\s\S]*</datalist>""", "Нужен <datalist id=\"cities\">…</datalist>"), must("""<option\s[^>]*value\s*=\s*["']Москва["']""", "Добавь <option value=\"Москва\">"))),
+            Practice("html54", "Место переноса wbr", "Вставь тег wbr в слово «Супергероический» между «Супер» и «героический», чтобы браузер мог перенести слово.", "", Lang.HTML,
+                listOf(must("""<wbr\s*/?>""", "Нужен тег <wbr>"), must("""Супер\s*<wbr\s*/?>\s*героический""", "wbr должен стоять между «Супер» и «героический»")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
