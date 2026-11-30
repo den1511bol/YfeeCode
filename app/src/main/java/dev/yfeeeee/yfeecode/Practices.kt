@@ -371,7 +371,9 @@ object Practices {
             Practice("html51", "Переменная var", "Оформи имя переменной x тегом var.", "", Lang.HTML,
                 listOf(must("""<var[\s>][\s\S]*</var>""", "Нужен тег <var>…</var>"), must("""<var>\s*x\s*</var>""", "Внутри var должна быть буква x"))),
             Practice("html52", "Направление текста bdo", "Выведи слово «abc» справа налево тегом bdo с атрибутом dir=\"rtl\".", "", Lang.HTML,
-                listOf(must("""<bdo[\s>][\s\S]*</bdo>""", "Нужен тег <bdo>…</bdo>"), must("""<bdo\s[^>]*dir\s*=\s*["']rtl["']""", "Добавь атрибут dir=\"rtl\"")))
+                listOf(must("""<bdo[\s>][\s\S]*</bdo>""", "Нужен тег <bdo>…</bdo>"), must("""<bdo\s[^>]*dir\s*=\s*["']rtl["']""", "Добавь атрибут dir=\"rtl\""))),
+            Practice("html53", "Подсказки datalist", "Создай список подсказок тегом datalist с id=\"cities\" и одним вариантом option со значением Москва.", "", Lang.HTML,
+                listOf(must("""<datalist\s[^>]*id\s*=\s*["']cities["'][\s\S]*</datalist>""", "Нужен <datalist id=\"cities\">…</datalist>"), must("""<option\s[^>]*value\s*=\s*["']Москва["']""", "Добавь <option value=\"Москва\">")))
         ),
         "css" to listOf(
             Practice("css1", "Тёмный фон", "Задай для body тёмный фон и светлый цвет текста.", "", Lang.CSS,
