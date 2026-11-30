@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
 import com.chaquo.python.Python
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -177,6 +179,8 @@ fun App(
                     }
                     SettingSwitch("Пульсация узоров", Settings.pulse) { Settings.pulse = it }
                     SettingSwitch("Автопробелы вокруг = + - ,", Settings.autoSpace) { Settings.autoSpace = it }
+                    SettingSwitch("Эффекты набора", TypingFxPrefs.enabled) { TypingFxPrefs.enabled = it; TypingFxPrefs.save(ctx) }
+                    SettingSwitch("Звуки набора", TypingFxPrefs.sfx) { TypingFxPrefs.sfx = it; TypingFxPrefs.save(ctx) }
                     SettingSwitch("Автопроверка обновлений", Settings.autoUpdate) { Settings.autoUpdate = it }
                     Text("Версия: ${Updater.currentLabel}", color = Color(0xFFA87F81), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     if (Updater.status.isNotEmpty()) Text(Updater.status, color = Color(0xFFEF4444), fontSize = 12.sp)
@@ -391,6 +395,16 @@ fun EditorScreen(
     val clip = LocalClipboardManager.current
     val hints = remember(state.text, state.cursor) { Hints.analyze(state.text, state.lang, state.lineIndex) }
     val save = { store.write(state.file, state.text); state.markSaved() }
+    // typing effects (developer: @yfeeeee): created lazily, nothing runs while the setting is off
+    val fx = remember { TypingFxState() }
+    val sounds = remember { TypingSounds() }
+    val fxDensity = LocalDensity.current.density
+    DisposableEffect(Unit) { onDispose { sounds.release() } }
+    fun typed(kind: FxKind) {
+        if (!TypingFxPrefs.enabled) return
+        fx.fire(kind, fxDensity)
+        if (TypingFxPrefs.sfx) sounds.play(kind)
+    }
     // search continues after the current selection, if any
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))
@@ -512,7 +526,16 @@ fun EditorScreen(
                 hints.forEach { Text("💡 $it", color = Color(0xFFE3B341), fontSize = 12.sp) }
             }
         }
-        CodeEditor(state, Modifier.weight(1f).fillMaxWidth())
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            CodeEditor(
+                state,
+                Modifier.fillMaxSize().graphicsLayer {
+                    if (TypingFxPrefs.enabled) { translationX = fx.shakeX(); translationY = fx.shakeY(); fx.frame }
+                },
+                fx = if (TypingFxPrefs.enabled) fx else null
+            )
+            if (TypingFxPrefs.enabled) TypingFxOverlay(fx, Modifier.fillMaxSize())
+        }
         val sugg = remember(state.text, state.cursor) { Completer.suggest(state.text, state.cursor, state.lang) }
         if (showKb && !findOpen && sugg.isNotEmpty()) {
             Row(
@@ -534,6 +557,7 @@ fun EditorScreen(
             onText = { t ->
                 if (findOpen) { if (focusRepl) replQ += t else findQ += t }
                 else state.insert(t)
+                typed(if (t == " ") FxKind.SPACE else FxKind.KEY)
             },
             onCmd = { c ->
                 if (findOpen && (c == Cmd.BACK || c == Cmd.ENTER || c == Cmd.PASTE)) {
@@ -545,9 +569,9 @@ fun EditorScreen(
                     }
                     if (focusRepl) replQ = nv else findQ = nv
                 } else when (c) {
-                    Cmd.BACK -> state.backspace()
-                    Cmd.ENTER -> state.enter()
-                    Cmd.TAB -> state.tab()
+                    Cmd.BACK -> { state.backspace(); typed(FxKind.BACK) }
+                    Cmd.ENTER -> { state.enter(); typed(FxKind.ENTER) }
+                    Cmd.TAB -> { state.tab(); typed(FxKind.KEY) }
                     Cmd.LEFT -> state.left()
                     Cmd.RIGHT -> state.right()
                     Cmd.UP -> state.up()
