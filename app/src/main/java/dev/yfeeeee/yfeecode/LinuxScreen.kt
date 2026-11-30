@@ -36,6 +36,7 @@ import com.termux.view.TerminalViewClient
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Real PTY terminal (vim, nano, top) inside Alpine, rendered by Termux's terminal-view. */
@@ -51,13 +52,13 @@ object LinuxTerm {
     var titleTick by mutableStateOf(0)
     var fontSp = 13
     /** terminal width in columns, 0 = fit the screen; bumped font tick triggers width recompute. Developer: @yfeeeee */
-    var cols by mutableIntStateOf(100)
+    var cols by mutableIntStateOf(80)
     var fontTick by mutableIntStateOf(0)
-    val colOptions = intArrayOf(0, 100, 160, 200)
+    val colOptions = intArrayOf(0, 80, 120, 160)
 
     fun loadCols(c: Context) {
-        cols = try { c.getSharedPreferences("session", Context.MODE_PRIVATE).getInt("lx_cols", 100) } catch (_: Exception) { 100 }
-        if (cols !in colOptions) cols = 100
+        cols = try { c.getSharedPreferences("session", Context.MODE_PRIVATE).getInt("lx_cols", 80) } catch (_: Exception) { 80 }
+        if (cols !in colOptions) cols = 80
     }
 
     fun cycleCols(c: Context) {
@@ -174,12 +175,43 @@ fun LinuxScreen(store: FileStore) {
         LinuxTerm.fontSp = try { ctx.getSharedPreferences("session", Context.MODE_PRIVATE).getInt("lx_font", 13) } catch (_: Exception) { 13 }
         0
     }
+    val chPx = remember(LinuxTerm.fontSp, LinuxTerm.fontTick) {
+        val paint = android.graphics.Paint().apply {
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = (LinuxTerm.fontSp * ctx.resources.displayMetrics.scaledDensity).toInt().toFloat()
+        }
+        paint.measureText("X")
+    }
+    val followKick = remember { mutableIntStateOf(0) }
+    // keep the cursor visible: re-check on cursor column change or after input. Developer: @yfeeeee
+    LaunchedEffect(Unit) {
+        var lastCol = -1
+        var lastKick = -1
+        while (true) {
+            delay(100)
+            try {
+                val col = LinuxTerm.session?.emulator?.cursorCol ?: continue
+                val kick = followKick.intValue
+                if (col == lastCol && kick == lastKick) continue
+                lastCol = col; lastKick = kick
+                if (hScroll.maxValue <= 0 || chPx <= 0f) continue
+                val x = (col * chPx).toInt()
+                val w = chPx.toInt() + 1
+                val margin = (chPx * 3).toInt()
+                val v = hScroll.value
+                val vp = viewPx.intValue
+                if (x < v) hScroll.scrollTo((x - margin).coerceAtLeast(0))
+                else if (x > v + vp - w) hScroll.scrollTo((x + w + margin - vp).coerceIn(0, hScroll.maxValue))
+            } catch (_: Exception) {}
+        }
+    }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth(), shake = false) {
         BoxWithConstraints(Modifier.fillMaxSize().pointerInput(hScroll) {
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (hScroll.maxValue <= 0 || LinuxTerm.view?.isSelectingText() == true) return@awaitEachGesture
                 var dx = 0f
                 var dy = 0f
                 var active = false
@@ -201,11 +233,6 @@ fun LinuxScreen(store: FileStore) {
             val contW = maxWidth
             viewPx.intValue = constraints.maxWidth
             val termW = if (LinuxTerm.cols == 0 || LinuxTerm.fontTick < 0) contW else {
-                val paint = android.graphics.Paint().apply {
-                    typeface = android.graphics.Typeface.MONOSPACE
-                    textSize = (LinuxTerm.fontSp * ctx.resources.displayMetrics.scaledDensity).toInt().toFloat()
-                }
-                val chPx = paint.measureText("X")
                 val wPx = ceil(LinuxTerm.cols * chPx) + 2f
                 with(density) { max(contW.toPx(), wPx).toDp() }
             }
@@ -256,7 +283,7 @@ fun LinuxScreen(store: FileStore) {
                 else -> label
             }
             fun key(label: String, send: String) = @Composable {
-                TextButton(onClick = { LinuxTerm.session?.write(send) }, contentPadding = PaddingValues(horizontal = 10.dp),
+                TextButton(onClick = { LinuxTerm.session?.write(send); followKick.intValue++ }, contentPadding = PaddingValues(horizontal = 10.dp),
                     modifier = Modifier.semantics { contentDescription = keyDesc(label) }) { Text(label, fontSize = 14.sp) }
             }
             TextButton(onClick = { LinuxTerm.ctrl = !LinuxTerm.ctrl }, contentPadding = PaddingValues(horizontal = 10.dp),
@@ -267,6 +294,12 @@ fun LinuxScreen(store: FileStore) {
                 modifier = Modifier.semantics { stateDescription = if (LinuxTerm.alt) "включён" else "выключен" }) {
                 Text("Alt", fontSize = 14.sp, color = if (LinuxTerm.alt) Color(0xFFF472B6) else Color.Unspecified)
             }
+            if (hScroll.maxValue > 0) TextButton(onClick = { hScope.launch { hScroll.animateScrollBy(-(viewPx.intValue / 2f).coerceAtLeast(200f)) } }, contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.semantics { contentDescription = "Прокрутить влево" }) { Text("◀", fontSize = 14.sp) }
+            if (hScroll.maxValue > 0) TextButton(onClick = { hScope.launch { hScroll.animateScrollBy((viewPx.intValue / 2f).coerceAtLeast(200f)) } }, contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.semantics { contentDescription = "Прокрутить вправо" }) { Text("▶", fontSize = 14.sp) }
+            TextButton(onClick = { LinuxTerm.cycleCols(ctx) }, contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.semantics { contentDescription = "Ширина терминала" }) { Text("Шир: " + (if (LinuxTerm.cols == 0) "экран" else LinuxTerm.cols.toString()), fontSize = 14.sp) }
             key("Esc", "\u001b")()
             key("^C", "\u0003")()
             key("^D", "\u0004")()
@@ -303,12 +336,6 @@ fun LinuxScreen(store: FileStore) {
             key("F11", "\u001b[23~")()
             key("F12", "\u001b[24~")()
 
-            TextButton(onClick = { hScope.launch { hScroll.animateScrollBy(-(viewPx.intValue / 2f).coerceAtLeast(200f)) } }, contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.semantics { contentDescription = "Прокрутить влево" }) { Text("◀", fontSize = 14.sp) }
-            TextButton(onClick = { hScope.launch { hScroll.animateScrollBy((viewPx.intValue / 2f).coerceAtLeast(200f)) } }, contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.semantics { contentDescription = "Прокрутить вправо" }) { Text("▶", fontSize = 14.sp) }
-            TextButton(onClick = { LinuxTerm.cycleCols(ctx) }, contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.semantics { contentDescription = "Ширина терминала" }) { Text("Шир: " + (if (LinuxTerm.cols == 0) "экран" else LinuxTerm.cols.toString()), fontSize = 14.sp) }
             TextButton(onClick = { LinuxTerm.setFont(ctx, LinuxTerm.fontSp - 1) }, contentPadding = PaddingValues(horizontal = 12.dp),
                 modifier = Modifier.semantics { contentDescription = "Уменьшить шрифт" }) { Text("A−", fontSize = 14.sp) }
             TextButton(onClick = { LinuxTerm.setFont(ctx, LinuxTerm.fontSp + 1) }, contentPadding = PaddingValues(horizontal = 12.dp),
@@ -355,6 +382,7 @@ fun LinuxScreen(store: FileStore) {
                     }
                     else sess.write(t)
                     fxc.typed(fxc.kindOf(t))
+                    followKick.intValue++
                 }
             },
             onCmd = { c ->
@@ -376,6 +404,7 @@ fun LinuxScreen(store: FileStore) {
                         cm.primaryClip?.getItemAt(0)?.text?.toString()?.let { sess.write(it) }
                     }
                 }
+                if (sess != null) followKick.intValue++
                 if (sess != null) when (c) {
                     Cmd.BACK -> fxc.typed(FxKind.BACK)
                     Cmd.ENTER -> fxc.typed(FxKind.ENTER)
