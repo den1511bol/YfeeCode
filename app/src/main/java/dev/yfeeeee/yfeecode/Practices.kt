@@ -573,7 +573,9 @@ object Practices {
             Practice("cpp52", "Строчная буква std::tolower", "Преврати символ 'A' в строчный через std::tolower и выведи его через cout.", "", Lang.CPP,
                 listOf(must("""std::tolower\s*\(""", "Нужен вызов std::tolower(c)"), must("""cout\s*<<""", "Выведи результат через cout"))),
             Practice("cpp53", "Буква или цифра std::isalnum", "Проверь через std::isalnum, является ли символ '7' буквой или цифрой, и выведи результат через cout.", "", Lang.CPP,
-                listOf(must("""std::isalnum\s*\(""", "Нужен вызов std::isalnum(c)"), must("""cout\s*<<""", "Выведи результат через cout")))
+                listOf(must("""std::isalnum\s*\(""", "Нужен вызов std::isalnum(c)"), must("""cout\s*<<""", "Выведи результат через cout"))),
+            Practice("cpp54", "Пробельный символ std::isspace", "Проверь через std::isspace, является ли символ ' ' пробельным, и выведи результат через cout.", "", Lang.CPP,
+                listOf(must("""std::isspace\s*\(""", "Нужен вызов std::isspace(c)"), must("""cout\s*<<""", "Выведи результат через cout")))
         ),
         "cs" to listOf(
             Practice("cs1", "Hello, C#", "Напиши программу с классом Program, методом Main и выводом Hello.", "", Lang.CSHARP,
