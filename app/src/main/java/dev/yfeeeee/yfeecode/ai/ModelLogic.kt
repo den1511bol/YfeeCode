@@ -46,6 +46,14 @@ object ModelLogic {
     fun noSpaceMessage(modelSize: Long): String = "Не хватает места: нужно " + formatSize(neededBytes(modelSize))
 
     const val CORRUPTED = "Файл повреждён, повторите загрузку"
+    const val NET_LIMITED = "Пауза: сеть ограничена, ждём разрешённую сеть"
+
+    /** After this many failed downloads of a model, auto-download stops until the user taps "Download". */
+    const val MAX_AUTO_FAILS = 1
+
+    /** The file is correct only if the catalog has a sha256 and it equals the computed one (empty catalog hash = error). */
+    fun sha256Matches(expected: String, actual: String): Boolean =
+        expected.isNotEmpty() && expected.equals(actual, ignoreCase = true)
 
     /** Understandable text for the DownloadManager error code (COLUMN_REASON of a failed row). */
     fun failMessage(reason: Int, modelSize: Long): String = when (reason) {
@@ -68,7 +76,7 @@ object ModelLogic {
             ST_PAUSED -> when (reason) {
                 3 -> View(Kind.WAITING_WIFI, percent(bytes, t), bytes, t) // PAUSED_QUEUED_FOR_WIFI
                 2 -> if (wifiOnly) View(Kind.WAITING_WIFI, percent(bytes, t), bytes, t) // WAITING_FOR_NETWORK
-                     else View(Kind.QUEUED, percent(bytes, t), bytes, t)
+                     else View(Kind.QUEUED, percent(bytes, t), bytes, t, NET_LIMITED)
                 else -> View(Kind.QUEUED, percent(bytes, t), bytes, t) // WAITING_TO_RETRY, UNKNOWN
             }
             ST_PENDING -> View(Kind.QUEUED, percent(bytes, t), bytes, t)
@@ -77,9 +85,25 @@ object ModelLogic {
         }
     }
 
-    /** Auto-download decision: all conditions must hold. */
-    fun shouldAutoDownload(enabled: Boolean, autoDownload: Boolean, userOptOut: Boolean, busy: Boolean, ready: Boolean): Boolean =
-        enabled && autoDownload && !userOptOut && !busy && !ready
+    /**
+     * Auto-download decision: all conditions must hold. [failCount] is the number of failed downloads of this model
+     * (bad checksum, DownloadManager error): after the first one only a manual start is allowed. [arm64]: the device
+     * can run the native engine at all.
+     */
+    fun shouldAutoDownload(
+        enabled: Boolean, autoDownload: Boolean, userOptOut: Boolean, busy: Boolean, ready: Boolean,
+        failCount: Int = 0, arm64: Boolean = true
+    ): Boolean = enabled && autoDownload && !userOptOut && !busy && !ready && arm64 && failCount < MAX_AUTO_FAILS
+
+    /** Failure counter after one more failed download. */
+    fun nextFailCount(c: Int): Int = if (c < 0) 1 else if (c >= 1000) c else c + 1
+
+    /** Manual start is ignored while a download is already running. */
+    fun canStartManually(busy: Boolean): Boolean = !busy
+
+    /** Has the network type of the running download diverged from the current Wi-Fi-only setting? */
+    fun wifiChangeNeedsRestart(active: Boolean, startedWifiOnly: Boolean, wifiOnly: Boolean): Boolean =
+        active && startedWifiOnly != wifiOnly
 
     /** Text for the progress line, e.g. "Загрузка 42% (460 МБ из 1,04 ГБ)". */
     fun progressText(percent: Int, bytes: Long, total: Long): String =

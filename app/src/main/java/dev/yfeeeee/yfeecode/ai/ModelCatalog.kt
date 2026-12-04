@@ -17,13 +17,14 @@ data class ModelInfo(
     val license: String = "Apache-2.0"
 )
 
+/** URLs pin the repository commit (resolve/<sha>/...), so size and sha256 below always match the file. */
 object ModelCatalog {
     val models: List<ModelInfo> = listOf(
         ModelInfo(
             id = "qwen25coder-1_5b",
             title = "Qwen2.5-Coder 1.5B",
             fileName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
-            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
             sizeBytes = 1117320768L,
             sha256 = "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
             minRamMb = 3500,
@@ -33,7 +34,7 @@ object ModelCatalog {
             id = "qwen25coder-0_5b",
             title = "Qwen2.5-Coder 0.5B",
             fileName = "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
-            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
             sizeBytes = 491400064L,
             sha256 = "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32",
             minRamMb = 2000,

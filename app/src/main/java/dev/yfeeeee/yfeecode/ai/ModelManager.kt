@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
@@ -17,6 +18,7 @@ import androidx.core.content.ContextCompat
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Downloads and keeps the AI model file through the system DownloadManager (resume, survives process death).
@@ -36,42 +38,67 @@ object ModelManager {
     var state: State by mutableStateOf<State>(State.NotDownloaded)
         private set
 
+    /** Extra text for the Queued state (e.g. "network is restricted"); empty = default label. */
+    var queueNote: String by mutableStateOf("")
+        private set
+
     private const val PREFS = "session"
     private const val K_DL_ID = "ai_dl_id"
+    private const val K_DL_MODEL = "ai_dl_model"
     private const val K_DL_WIFI = "ai_dl_wifi"
     private const val K_READY = "ai_ready_"
+    private const val K_PATH = "ai_path_"
+    private const val K_FAIL = "ai_fail_"
 
     private val main = Handler(Looper.getMainLooper())
+    private val lock = Any()
     private val verifying = AtomicBoolean(false)
+    /** Bumped by delete/cancel: a running checksum thread of an older generation must stay silent. */
+    private val gen = AtomicInteger(0)
+    private val refreshing = AtomicBoolean(false)
+    private val autoChecked = AtomicBoolean(false)
     private var receiverOn = false
+    private var prefsLoaded = false
 
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun dm(ctx: Context) = ctx.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     private fun modelsDir(ctx: Context): File? = ctx.applicationContext.getExternalFilesDir(null)?.let { File(it, "models") }
     private fun fileOf(ctx: Context, m: ModelInfo): File? = modelsDir(ctx)?.let { File(it, m.fileName) }
     private fun dlId(ctx: Context): Long = sp(ctx).getLong(K_DL_ID, -1L)
+    private fun failCount(ctx: Context, m: ModelInfo): Int = sp(ctx).getInt(K_FAIL + m.id, 0)
+    private fun addFail(ctx: Context, m: ModelInfo) {
+        sp(ctx).edit().putInt(K_FAIL + m.id, ModelLogic.nextFailCount(failCount(ctx, m))).apply()
+    }
     private fun setState(s: State) { if (Looper.myLooper() == Looper.getMainLooper()) state = s else main.post { state = s } }
-
-    fun init(ctx: Context) {
-        val app = ctx.applicationContext
-        AiPrefs.load(app)
-        if (!receiverOn) {
-            try {
-                ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
-                    override fun onReceive(c: Context, i: Intent) { refresh(c) }
-                }, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
-                receiverOn = true
-            } catch (_: Exception) { }
-        }
-        refresh(app)
+    private fun setNote(n: String) { if (Looper.myLooper() == Looper.getMainLooper()) queueNote = n else main.post { queueNote = n } }
+    private fun bg(name: String, work: () -> Unit) {
+        Thread({ try { work() } catch (_: Exception) { } catch (_: OutOfMemoryError) { } }, name).apply { isDaemon = true; start() }
     }
 
-    /** Is the selected model fully downloaded and verified (marker + size match)? */
+    /** Cheap and idempotent (prefs once, receiver once); the real state is read in a background thread. */
+    fun init(ctx: Context) {
+        val app = ctx.applicationContext
+        synchronized(lock) {
+            if (!prefsLoaded) { AiPrefs.load(app); prefsLoaded = true }
+            if (!receiverOn) {
+                try {
+                    ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+                        override fun onReceive(c: Context, i: Intent) { refreshAsync(c) }
+                    }, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
+                    receiverOn = true
+                } catch (_: Exception) { }
+            }
+        }
+        refreshAsync(app)
+    }
+
+    /** Ready file: marker set, file exists and has the catalog size. The path is the one that was actually verified. */
     private fun readyFile(ctx: Context, m: ModelInfo): File? {
-        val f = fileOf(ctx, m) ?: return null
+        val path = sp(ctx).getString(K_PATH + m.id, null)
+        val f = if (path != null) File(path) else fileOf(ctx, m) ?: return null
         if (!sp(ctx).getBoolean(K_READY + m.id, false)) return null
         if (f.isFile && f.length() == m.sizeBytes) return f
-        sp(ctx).edit().remove(K_READY + m.id).apply() // file vanished or changed: marker is stale
+        sp(ctx).edit().remove(K_READY + m.id).remove(K_PATH + m.id).apply() // file vanished or changed: marker is stale
         return null
     }
 
@@ -79,33 +106,54 @@ object ModelManager {
 
     fun isReady(ctx: Context): Boolean = modelFile(ctx) != null
 
-    /** Re-reads the real situation (marker, file, DownloadManager row) into [state]. */
+    /** refresh() off the main thread; calls that arrive while one is running are dropped. */
+    fun refreshAsync(ctx: Context) {
+        val app = ctx.applicationContext
+        if (!refreshing.compareAndSet(false, true)) return
+        bg("ai-model-refresh") { try { refresh(app) } finally { refreshing.set(false) } }
+    }
+
+    /** Re-reads the real situation (marker, file, DownloadManager row) into [state]. Call off the main thread when possible. */
     fun refresh(ctx: Context) {
-        try {
-            val app = ctx.applicationContext
-            val m = AiPrefs.selected(app)
-            if (verifying.get()) { setState(State.Verifying); return }
-            if (readyFile(app, m) != null) { setState(State.Ready); return }
-            val f = fileOf(app, m)
-            val id = dlId(app)
-            if (id >= 0) {
-                val v = query(app, id, m)
-                if (v == null) { // row is gone (user cleared it)
-                    sp(app).edit().remove(K_DL_ID).apply()
-                } else {
-                    when (v.kind) {
-                        ModelLogic.Kind.QUEUED -> setState(State.Queued)
-                        ModelLogic.Kind.WAITING_WIFI -> setState(State.WaitingWifi)
-                        ModelLogic.Kind.DOWNLOADING -> setState(State.Downloading(v.percent, v.bytes, v.total))
-                        ModelLogic.Kind.FAILED -> setState(State.Failed(v.message))
-                        ModelLogic.Kind.DONE -> verify(app, m)
+        synchronized(lock) {
+            try { refreshLocked(ctx.applicationContext) } catch (_: Exception) { setState(State.NotDownloaded) }
+        }
+    }
+
+    private fun refreshLocked(app: Context) {
+        val m = AiPrefs.selected(app)
+        if (verifying.get()) { setState(State.Verifying); return }
+        if (readyFile(app, m) != null) { setState(State.Ready); return }
+        val id = dlId(app)
+        if (id >= 0 && sp(app).getString(K_DL_MODEL, "") != m.id) {
+            // the row belongs to another model (the choice changed): drop it and its file
+            dropDownload(app)
+            cleanModels(app, null)
+        } else if (id >= 0) {
+            val v = query(app, id, m)
+            if (v == null) { // row is gone (user cleared it)
+                sp(app).edit().remove(K_DL_ID).remove(K_DL_MODEL).apply()
+            } else {
+                when (v.kind) {
+                    ModelLogic.Kind.QUEUED -> { setNote(v.message); setState(State.Queued) }
+                    ModelLogic.Kind.WAITING_WIFI -> setState(State.WaitingWifi)
+                    ModelLogic.Kind.DOWNLOADING -> setState(State.Downloading(v.percent, v.bytes, v.total))
+                    ModelLogic.Kind.FAILED -> {
+                        // count the failure, drop the row: nothing restarts by itself, only the "Download" button
+                        addFail(app, m)
+                        dropDownload(app)
+                        cleanModels(app, null)
+                        setState(State.Failed(v.message))
                     }
-                    return
+                    ModelLogic.Kind.DONE -> verifyDone(app, m, id)
                 }
+                return
             }
-            // no download row: a finished file may be lying around (download completed in the background)
-            if (f != null && f.isFile && f.length() == m.sizeBytes) verify(app, m) else setState(State.NotDownloaded)
-        } catch (_: Exception) { setState(State.NotDownloaded) }
+        }
+        // no download row: a finished file may be lying around (download completed in the background)
+        val f = fileOf(app, m)
+        if (f != null && f.isFile && f.length() == m.sizeBytes) verify(app, m, f)
+        else if (state !is State.Failed) setState(State.NotDownloaded) // keep a shown failure until the next start
     }
 
     private fun query(ctx: Context, id: Long, m: ModelInfo): ModelLogic.View? {
@@ -120,41 +168,67 @@ object ModelManager {
         }
     }
 
+    /** File the finished download really landed in (COLUMN_LOCAL_URI), or null. */
+    private fun localFile(ctx: Context, id: Long): File? {
+        val c = dm(ctx).query(DownloadManager.Query().setFilterById(id)) ?: return null
+        c.use {
+            if (!it.moveToFirst()) return null
+            val uri = it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)) ?: return null
+            val path = Uri.parse(uri).path ?: return null
+            return File(path)
+        }
+    }
+
+    /** Download is done: normalise the file name (DownloadManager may add "-1") and verify exactly that file. */
+    private fun verifyDone(app: Context, m: ModelInfo, id: Long) {
+        val expected = fileOf(app, m)
+        var f: File? = localFile(app, id)
+        if (f == null || !f.isFile) f = expected
+        if (f != null && expected != null && f.isFile && f.canonicalPath != expected.canonicalPath) {
+            try { if (expected.exists()) expected.delete() } catch (_: Exception) { }
+            if (f.renameTo(expected)) f = expected
+        }
+        if (f == null) { setState(State.NotDownloaded); return }
+        verify(app, m, f)
+    }
+
     /** Size check right away, sha256 in a background thread (about 1 GB). */
-    private fun verify(ctx: Context, m: ModelInfo) {
-        val f = fileOf(ctx, m)
-        if (f == null || !f.isFile) { setState(State.NotDownloaded); return }
+    private fun verify(ctx: Context, m: ModelInfo, f: File) {
+        if (!f.isFile) { setState(State.NotDownloaded); return }
         if (f.length() != m.sizeBytes) { corrupted(ctx, m, f); return }
         if (!verifying.compareAndSet(false, true)) return
+        val myGen = gen.get()
         setState(State.Verifying)
         Thread({
             var ok = false
-            try { ok = m.sha256.isEmpty() || sha256(f).equals(m.sha256, ignoreCase = true) } catch (_: Exception) { } catch (_: OutOfMemoryError) { }
-            try {
-                if (ok) {
-                    sp(ctx).edit().putBoolean(K_READY + m.id, true).apply()
+            try { ok = ModelLogic.sha256Matches(m.sha256, sha256(f) { gen.get() != myGen } ?: "") } catch (_: Exception) { } catch (_: OutOfMemoryError) { }
+            synchronized(lock) {
+                if (gen.get() == myGen) { // not deleted/cancelled meanwhile
                     verifying.set(false)
-                    setState(State.Ready)
-                } else {
-                    verifying.set(false)
-                    corrupted(ctx, m, f)
+                    if (ok) {
+                        sp(ctx).edit().putBoolean(K_READY + m.id, true).putString(K_PATH + m.id, f.absolutePath).apply()
+                        setState(State.Ready)
+                    } else corrupted(ctx, m, f)
                 }
-            } finally { verifying.set(false) }
+            }
         }, "ai-model-verify").apply { isDaemon = true; start() }
     }
 
     private fun corrupted(ctx: Context, m: ModelInfo, f: File) {
         try { f.delete() } catch (_: Exception) { }
         dropDownload(ctx)
-        sp(ctx).edit().remove(K_READY + m.id).apply()
+        cleanModels(ctx, null)
+        addFail(ctx, m)
         setState(State.Failed(ModelLogic.CORRUPTED))
     }
 
-    private fun sha256(f: File): String {
+    /** SHA-256 of the file as hex, or null if [cancelled] turned true while reading. */
+    private fun sha256(f: File, cancelled: () -> Boolean): String? {
         val md = MessageDigest.getInstance("SHA-256")
         f.inputStream().use { ins ->
             val buf = ByteArray(1 shl 20)
             while (true) {
+                if (cancelled()) return null
                 val n = ins.read(buf)
                 if (n < 0) break
                 md.update(buf, 0, n)
@@ -167,7 +241,7 @@ object ModelManager {
     private fun dropDownload(ctx: Context) {
         val id = dlId(ctx)
         if (id >= 0) try { dm(ctx).remove(id) } catch (_: Exception) { }
-        sp(ctx).edit().remove(K_DL_ID).apply()
+        sp(ctx).edit().remove(K_DL_ID).remove(K_DL_MODEL).apply()
     }
 
     /** Deletes every .gguf in models/ except [keep] (old or other model after a changed choice). */
@@ -178,47 +252,58 @@ object ModelManager {
                 try { f.delete() } catch (_: Exception) { }
             }
         }
-        sp(ctx).edit().apply { ModelCatalog.models.filter { it.id != keep?.id }.forEach { remove(K_READY + it.id) } }.apply()
+        sp(ctx).edit().apply {
+            ModelCatalog.models.filter { it.id != keep?.id }.forEach { remove(K_READY + it.id); remove(K_PATH + it.id) }
+        }.apply()
     }
 
-    /** Explicit start (button). Resets the opt-out flag. */
+    private fun isBusy(s: State) = s is State.Queued || s is State.WaitingWifi || s is State.Downloading
+
+    /** Explicit start (button). Resets the opt-out flag and the failure counter; ignored while a download runs. */
     fun startDownload(ctx: Context, model: ModelInfo, wifiOnly: Boolean) {
         val app = ctx.applicationContext
+        if (!ModelLogic.canStartManually(isBusy(state) || verifying.get())) return
         AiPrefs.userOptOut = false
         AiPrefs.modelId = model.id
         AiPrefs.save(app)
-        enqueue(app, model, wifiOnly)
+        sp(app).edit().putInt(K_FAIL + model.id, 0).apply()
+        setNote("")
+        setState(if (wifiOnly) State.WaitingWifi else State.Queued) // immediate feedback, repeated taps are ignored
+        bg("ai-model-start") { enqueue(app, model, wifiOnly) }
     }
 
     private fun enqueue(app: Context, model: ModelInfo, wifiOnly: Boolean) {
-        try {
-            if (verifying.get()) return
-            if (readyFile(app, model) != null) { setState(State.Ready); return }
-            val dir = modelsDir(app)
-            if (dir == null) { setState(State.Failed("Нет доступа к памяти устройства")); return }
-            dropDownload(app)
-            cleanModels(app, null) // also removes the old partial file of this model: DownloadManager would rename the new one
-            dir.mkdirs()
-            val free = try { StatFs(dir.path).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
-            if (free < ModelLogic.neededBytes(model.sizeBytes)) {
-                setState(State.Failed(ModelLogic.noSpaceMessage(model.sizeBytes)))
-                return
+        synchronized(lock) {
+            try {
+                if (verifying.get()) return
+                if (readyFile(app, model) != null) { setState(State.Ready); return }
+                val dir = modelsDir(app)
+                if (dir == null) { setState(State.Failed("Нет доступа к памяти устройства")); return }
+                dropDownload(app)
+                cleanModels(app, null) // also removes the old partial file of this model: DownloadManager would rename the new one
+                dir.mkdirs()
+                val free = try { StatFs(dir.path).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+                if (free < ModelLogic.neededBytes(model.sizeBytes)) {
+                    setState(State.Failed(ModelLogic.noSpaceMessage(model.sizeBytes)))
+                    return
+                }
+                val req = DownloadManager.Request(Uri.parse(model.url))
+                    .setTitle("ИИ-помощник YfeeCode")
+                    .setDescription(model.title)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedNetworkTypes(
+                        if (wifiOnly) DownloadManager.Request.NETWORK_WIFI
+                        else DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
+                    )
+                    .setDestinationInExternalFilesDir(app, null, "models/" + model.fileName)
+                if (!wifiOnly) req.setAllowedOverMetered(true).setAllowedOverRoaming(false)
+                val id = dm(app).enqueue(req)
+                sp(app).edit().putLong(K_DL_ID, id).putString(K_DL_MODEL, model.id).putBoolean(K_DL_WIFI, wifiOnly).apply()
+                setState(if (wifiOnly) State.WaitingWifi else State.Queued)
+                refreshLocked(app)
+            } catch (e: Exception) {
+                setState(State.Failed("Не удалось начать загрузку"))
             }
-            val req = DownloadManager.Request(Uri.parse(model.url))
-                .setTitle("ИИ-помощник YfeeCode")
-                .setDescription(model.title)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedNetworkTypes(
-                    if (wifiOnly) DownloadManager.Request.NETWORK_WIFI
-                    else DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
-                )
-                .setDestinationInExternalFilesDir(app, null, "models/" + model.fileName)
-            val id = dm(app).enqueue(req)
-            sp(app).edit().putLong(K_DL_ID, id).putBoolean(K_DL_WIFI, wifiOnly).apply()
-            setState(if (wifiOnly) State.WaitingWifi else State.Queued)
-            refresh(app)
-        } catch (e: Exception) {
-            setState(State.Failed("Не удалось начать загрузку"))
         }
     }
 
@@ -226,38 +311,60 @@ object ModelManager {
     fun cancel(ctx: Context) {
         val app = ctx.applicationContext
         if (verifying.get()) return
-        dropDownload(app)
-        cleanModels(app, null)
-        AiPrefs.userOptOut = true
-        AiPrefs.save(app)
-        setState(State.NotDownloaded)
+        synchronized(lock) {
+            dropDownload(app)
+            cleanModels(app, null)
+            AiPrefs.userOptOut = true
+            AiPrefs.save(app)
+            setState(State.NotDownloaded)
+        }
     }
 
-    /** Deletes the model file(s) and the ready marker; auto-download will not fetch it again. */
+    /**
+     * Deletes the model file(s) and the ready marker; auto-download will not fetch it again.
+     * Works during checksum verification too: the check is cancelled and can no longer set Ready/Failed.
+     */
     fun delete(ctx: Context) {
         val app = ctx.applicationContext
-        dropDownload(app)
-        cleanModels(app, null)
-        AiPrefs.userOptOut = true
-        AiPrefs.save(app)
-        setState(State.NotDownloaded)
+        gen.incrementAndGet() // an older verify thread sees this and stays silent
+        verifying.set(false)
+        synchronized(lock) {
+            dropDownload(app)
+            cleanModels(app, null)
+            AiPrefs.userOptOut = true
+            AiPrefs.save(app)
+            setState(State.NotDownloaded)
+        }
     }
+
+    /**
+     * True while a download runs with a network type that differs from the current Wi-Fi-only switch.
+     * DownloadManager cannot change it in place, so the UI may offer "Отмена" and "Скачать" again (restarts the file).
+     */
+    fun wifiChangeNeedsRestart(ctx: Context): Boolean =
+        ModelLogic.wifiChangeNeedsRestart(isBusy(state), sp(ctx).getBoolean(K_DL_WIFI, true), AiPrefs.wifiOnly)
 
     /** For UI, about once per second: refreshes progress while a download is active. */
     fun poll(ctx: Context) {
-        val s = state
-        if (s is State.Queued || s is State.WaitingWifi || s is State.Downloading) refresh(ctx)
+        if (isBusy(state)) refreshAsync(ctx)
     }
 
-    /** Call on every app start. */
+    /**
+     * Call on every app start (off the main thread). Runs once per process, so a screen rotation does not repeat it.
+     * Never fetches after a failure (only the manual button does), on non-arm64 devices, or after an opt-out.
+     */
     fun autoDownloadIfNeeded(ctx: Context) {
         try {
+            if (!autoChecked.compareAndSet(false, true)) return
             val app = ctx.applicationContext
+            val arm64 = Build.SUPPORTED_ABIS.contains("arm64-v8a")
+            if (!arm64) return // checked first: the native library is not touched on unsupported devices
             refresh(app)
             val s = state
-            val busy = s is State.Queued || s is State.WaitingWifi || s is State.Downloading || s is State.Verifying
-            if (!ModelLogic.shouldAutoDownload(AiPrefs.enabled, AiPrefs.autoDownload, AiPrefs.userOptOut, busy, s is State.Ready)) return
-            enqueue(app, AiPrefs.selected(app), AiPrefs.wifiOnly)
+            val busy = isBusy(s) || s is State.Verifying || s is State.Failed
+            val m = AiPrefs.selected(app)
+            if (!ModelLogic.shouldAutoDownload(AiPrefs.enabled, AiPrefs.autoDownload, AiPrefs.userOptOut, busy, s is State.Ready, failCount(app, m), arm64)) return
+            enqueue(app, m, AiPrefs.wifiOnly)
         } catch (_: Exception) { }
     }
 }
@@ -265,7 +372,7 @@ object ModelManager {
 /** Russian text for the state, for the UI. */
 fun ModelManager.State.label(): String = when (this) {
     is ModelManager.State.NotDownloaded -> "Модель не загружена"
-    is ModelManager.State.Queued -> "В очереди на загрузку"
+    is ModelManager.State.Queued -> ModelManager.queueNote.ifEmpty { "В очереди на загрузку" }
     is ModelManager.State.WaitingWifi -> "Ждём Wi-Fi для загрузки"
     is ModelManager.State.Downloading -> ModelLogic.progressText(percent, bytes, total)
     is ModelManager.State.Verifying -> "Проверка файла…"
