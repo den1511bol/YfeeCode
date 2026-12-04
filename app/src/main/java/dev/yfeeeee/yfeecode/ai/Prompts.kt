@@ -41,6 +41,11 @@ object Prompts {
     val EDIT: GenSpec = GenSpec(maxTokens = 1024, temperature = 0.1f, topP = 0.85f, topK = 30, repeatPenalty = 1.03f)
     val EXPLAIN: GenSpec = GenSpec(maxTokens = 512, temperature = 0.2f)
     val PAGE: GenSpec = GenSpec(maxTokens = 1400, temperature = 0.25f, repeatPenalty = 1.03f)
+    /** Спецификация с учётом окна: при окне 2048 генерации страницы нужен больший бюджет на промпт, ответ короче. */
+    fun forCtx(spec: GenSpec, nCtx: Int): GenSpec =
+        if (spec == PAGE && nCtx <= 2048) spec.copy(maxTokens = PAGE_SMALL_CTX_TOKENS) else spec
+    const val PAGE_SMALL_CTX_TOKENS = 1100
+
     val FIM: GenSpec = GenSpec(maxTokens = 128, temperature = 0.15f, topP = 0.9f, topK = 20, repeatPenalty = 1.0f)
 
     const val FIM_MAX_PREFIX = 1500
@@ -92,9 +97,9 @@ object Prompts {
     private fun task(head: String, lang: Lang, code: String, tail: String, maxChars: Int = MAX_CODE_CHARS): String =
         head + "\n\n" + fenced(lang, limitCode(code, maxChars)) + "\n\n" + tail
 
-    fun explain(lang: Lang, code: String): List<Pair<String, String>> = listOf(
+    fun explain(lang: Lang, code: String, maxChars: Int = MAX_CODE_CHARS): List<Pair<String, String>> = listOf(
         sys(SYSTEM),
-        usr(task("Объясни, что делает этот код.", lang, code, "Объясни, что делает код выше. Сначала одной фразой суть, затем по шагам, коротко. Укажи возможные проблемы, если они есть."))
+        usr(task("Объясни, что делает этот код.", lang, code, "Объясни, что делает код выше. Сначала одной фразой суть, затем по шагам, коротко. Укажи возможные проблемы, если они есть.", maxChars))
     )
 
     fun fix(lang: Lang, code: String, error: String? = null): List<Pair<String, String>> {

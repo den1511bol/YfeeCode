@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import com.chaquo.python.Python
 import dev.yfeeeee.yfeecode.ai.AiActions
+import dev.yfeeeee.yfeecode.ai.AiEngine
+import dev.yfeeeee.yfeecode.ai.LlamaBridge
 import dev.yfeeeee.yfeecode.ai.AiEditorUi
 import dev.yfeeeee.yfeecode.ai.AiPrefs
 import dev.yfeeeee.yfeecode.ai.ChatScreen
@@ -198,7 +200,7 @@ fun App(
                     SettingSwitch("Звуки набора", TypingFxPrefs.sfx) { TypingFxPrefs.sfx = it; TypingFxPrefs.save(ctx) }
                     LaunchedEffect(Unit) { while (true) { delay(1000); ModelManager.poll(ctx) } }
                     Text("ИИ-помощник", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
-                    SettingSwitch("ИИ-помощник", AiPrefs.enabled) { AiPrefs.enabled = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Включить помощника", AiPrefs.enabled) { AiPrefs.enabled = it; AiPrefs.save(ctx) }
                     SettingSwitch("Скачивать модель автоматически", AiPrefs.autoDownload) { AiPrefs.autoDownload = it; AiPrefs.save(ctx) }
                     SettingSwitch("Только по Wi-Fi", AiPrefs.wifiOnly) { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) }
                     val aiState = ModelManager.state
@@ -207,13 +209,21 @@ fun App(
                     Text(aiState.label(), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
                         color = if (aiState is ModelManager.State.Failed) Color(0xFFEF4444) else Color.Unspecified)
                     if (aiState is ModelManager.State.Downloading) LinearProgressIndicator(progress = { aiState.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    // availabilityChecked не Compose-состояние: до прогрева библиотеки опрашиваем его сами
+                    var aiChecked by remember { mutableStateOf(LlamaBridge.availabilityChecked) }
+                    LaunchedEffect(aiChecked) { while (!aiChecked) { delay(300); aiChecked = LlamaBridge.availabilityChecked } }
+                    val aiUsable = AiPrefs.enabled && aiChecked && LlamaBridge.available
+                    if (aiChecked && !LlamaBridge.available)
+                        Text("Библиотека ИИ недоступна на этом устройстве", color = Color(0xFFEF4444), fontSize = 12.sp)
                     Row {
-                        if (aiState is ModelManager.State.NotDownloaded || aiState is ModelManager.State.Failed)
+                        if (aiUsable && (aiState is ModelManager.State.NotDownloaded || aiState is ModelManager.State.Failed))
                             TextButton(onClick = { ModelManager.startDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Скачать") }
                         if (aiBusy && aiState !is ModelManager.State.Verifying)
                             TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена") }
+                        if (aiBusy && aiState !is ModelManager.State.Verifying && ModelManager.wifiChangeNeedsRestart(ctx))
+                            TextButton(onClick = { ModelManager.restartDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Перезапустить загрузку") }
                         if (aiState is ModelManager.State.Ready)
-                            TextButton(onClick = { ModelManager.delete(ctx) }) { Text("Удалить модель") }
+                            TextButton(onClick = { AiEngine.cancel(); AiEngine.unload(); ModelManager.delete(ctx) }) { Text("Удалить модель") }
                     }
                     Text("Qwen2.5-Coder (Apache-2.0), llama.cpp (MIT)", color = Color(0xFFA87F81), fontSize = 11.sp)
                     SettingSwitch("Автопроверка обновлений", Settings.autoUpdate) { Settings.autoUpdate = it }

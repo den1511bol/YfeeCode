@@ -56,6 +56,7 @@ object LlamaBridge {
 
     @Volatile
     private var state = UNKNOWN
+    private val warmStarted = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun ensureLoaded(): Boolean {
         if (state == UNKNOWN) {
@@ -94,9 +95,12 @@ object LlamaBridge {
                 READY -> return true
                 MISSING -> return false
             }
-            try {
-                Thread({ ensureLoaded() }, "yfeellm-warmup").apply { isDaemon = true }.start()
-            } catch (t: Throwable) {
+            if (warmStarted.compareAndSet(false, true)) {
+                try {
+                    Thread({ ensureLoaded() }, "yfeellm-warmup").apply { isDaemon = true }.start()
+                } catch (t: Throwable) {
+                    warmStarted.set(false)
+                }
             }
             return false
         }

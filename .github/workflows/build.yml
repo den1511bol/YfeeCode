@@ -102,8 +102,10 @@ jobs:
           ls "$sdk/ndk" "$sdk/cmake" || true
           if [ ! -d "$sdk/ndk/$ndk" ] || [ ! -d "$sdk/cmake/$cm" ]; then
             echo "Installing missing NDK/CMake"
-            yes | sdkmanager --licenses > /dev/null || true
-            sdkmanager --install "cmake;$cm" "ndk;$ndk"
+            sm="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            [ -x "$sm" ] || sm=sdkmanager
+            yes | "$sm" --licenses > /dev/null || true
+            "$sm" --install "cmake;$cm" "ndk;$ndk"
           fi
           test -d "$sdk/ndk/$ndk" && test -d "$sdk/cmake/$cm"
           echo "ANDROID_NDK_PINNED=$sdk/ndk/$ndk" >> "$GITHUB_ENV"
@@ -119,7 +121,13 @@ jobs:
           libs=$(unzip -l "$apk" | grep 'lib/arm64-v8a/' || true)
           echo "$libs"
           missing=""
-          for l in libyfeellm.so libllama.so libggml.so libggml-base.so libc++_shared.so; do
+          # static mode (yfeeLlamaStaticArm=true) links llama/ggml into libyfeellm.so: no separate libs
+          if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+            req="libyfeellm.so libc++_shared.so"
+          else
+            req="libyfeellm.so libllama.so libggml.so libggml-base.so libc++_shared.so"
+          fi
+          for l in $req; do
             echo "$libs" | grep -q "/$l\$" || missing="$missing $l"
           done
           if [ -n "$missing" ]; then
@@ -171,7 +179,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest /tmp/YfeeCode.apk --title "YfeeCode (latest build)" \
-            --notes "Debug APK, developer @yfeeeee. Commit: ${{ github.sha }}"
+            --notes "Debug APK, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git checkout --orphan apk
@@ -192,4 +200,4 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode-preview.apk
           gh release delete preview --yes --cleanup-tag || true
           gh release create preview /tmp/YfeeCode-preview.apk --prerelease --title "YfeeCode (preview: $BRANCH)" \
-            --notes "Debug APK ветки $BRANCH, developer @yfeeeee. Commit: ${{ github.sha }}"
+            --notes "Debug APK ветки $BRANCH, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"

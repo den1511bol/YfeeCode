@@ -60,7 +60,9 @@ class Proposal(
     val note: String? = null,
     val warning: String? = null,
     /** Ответ оборван (упёрлись в лимит токенов): замену нельзя принимать без явного подтверждения. */
-    val truncated: Boolean = false
+    val truncated: Boolean = false,
+    /** Результат дописывается в конец файла (только тесты): при изменённом тексте место ищется как конец файла. */
+    val appendToEnd: Boolean = false
 )
 
 /**
@@ -100,7 +102,9 @@ class AiActionHost(val state: EditorState) {
                     if (code.isBlank()) { message = "Нечего объяснять: файл пуст."; return }
                     explainTitle = "Объяснение ($what)"; explainText = ""; explainOpen = true
                     busy = "Объясняю…"
-                    AiEngine.chat(ctx, Prompts.explain(lang, code), Prompts.EXPLAIN, strict = true) { r ->
+                    // код не заменяется: слишком длинный просто подрезается под окно контекста (начало и конец)
+                    val explainChars = minOf(Prompts.MAX_CODE_CHARS, Prompts.codeCharsFor(nCtx, Prompts.EXPLAIN))
+                    AiEngine.chat(ctx, Prompts.explain(lang, code, explainChars), Prompts.EXPLAIN) { r ->
                         busy = null
                         if (!r.ok) { explainOpen = false; message = r.error } else { explainText = r.text }
                     }
@@ -119,13 +123,14 @@ class AiActionHost(val state: EditorState) {
                 AiAction.FIX, AiAction.OPTIMIZE, AiAction.COMMENT -> {
                     if (code.isBlank()) { message = "Нечего менять: файл пуст."; return }
                     val maxEdit = Prompts.editMaxChars(nCtx)
-                    if (code.length > maxEdit) {
+                    // номер строки в ошибке относится ко всему файлу: с выделением он только запутает модель
+                    val errText = if (action == AiAction.FIX && !state.hasSel) error?.take(200) else null
+                    if (code.length + (errText?.length ?: 0) > maxEdit) {
                         message = "Кода слишком много для правки целиком (${code.length} символов, максимум $maxEdit для этой модели). Выдели нужный фрагмент."
                         return
                     }
-                    // номер строки в ошибке относится ко всему файлу: с выделением он только запутает модель
                     val (msgs, title, busyText) = when (action) {
-                        AiAction.FIX -> Triple(Prompts.fix(lang, code, if (state.hasSel) null else error), "Исправления ($what)", "Ищу ошибки…")
+                        AiAction.FIX -> Triple(Prompts.fix(lang, code, errText), "Исправления ($what)", "Ищу ошибки…")
                         AiAction.OPTIMIZE -> Triple(Prompts.optimize(lang, code), "Оптимизация ($what)", "Оптимизирую…")
                         else -> Triple(Prompts.comment(lang, code), "Комментарии ($what)", "Пишу комментарии…")
                     }
@@ -142,7 +147,7 @@ class AiActionHost(val state: EditorState) {
                     AiEngine.chat(ctx, Prompts.tests(lang, code), Prompts.EDIT, strict = true) { r ->
                         busy = null
                         // тесты добавляются в конец файла, а не заменяют код
-                        finishEdit(r, "Тесты ($what)", base.length, base.length, "", base, prefix = "\n\n")
+                        finishEdit(r, "Тесты ($what)", base.length, base.length, "", base, prefix = "\n\n", appendToEnd = true)
                     }
                 }
                 AiAction.GENERATE -> describeOpen = true
@@ -167,6 +172,7 @@ class AiActionHost(val state: EditorState) {
             // в непустой файл вставляется фрагмент без обвязки документа
             AiEngine.chat(ctx, Prompts.generate(description, state.lang, fragment = !empty), Prompts.PAGE) { r ->
                 busy = null
+                // пустой/пробельный файл заменяется целиком: original пустой, чтобы accept не искал пробелы в тексте
                 if (empty) finishEdit(r, "Новый файл по описанию", 0, base.length, "", base)
                 else finishEdit(r, "Вставка по описанию", pos, end, base.substring(pos, end), base)
             }
@@ -176,7 +182,7 @@ class AiActionHost(val state: EditorState) {
         }
     }
 
-    private fun finishEdit(r: AiResult, title: String, s: Int, e: Int, original: String, base: String, prefix: String = "") {
+    private fun finishEdit(r: AiResult, title: String, s: Int, e: Int, original: String, base: String, prefix: String = "", appendToEnd: Boolean = false) {
         if (!r.ok) { message = r.error; return }
         if (r.cancelled && r.text.isBlank()) return
         val orig = base.substring(s.coerceIn(0, base.length), e.coerceIn(0, base.length))
@@ -187,7 +193,7 @@ class AiActionHost(val state: EditorState) {
         val warn = if (r.truncated || r.cancelled || AiLogic.bracketBalance(code) != 0 && AiLogic.bracketBalance(orig) == 0)
             "Ответ мог оборваться или скобки не сошлись. Проверь код перед тем, как принять." else null
         val warnText = if (r.truncated && orig.isNotEmpty()) "Ответ оборван: замена может испортить код." else warn
-        proposal = Proposal(title, prefix + code, s, e, orig, base, note, warnText, truncated = r.truncated)
+        proposal = Proposal(title, prefix + code, s, e, original, base, note, warnText, truncated = r.truncated, appendToEnd = appendToEnd)
     }
 
     /** Принять: один шаг undo через replaceAll. */
@@ -217,8 +223,10 @@ class AiActionHost(val state: EditorState) {
                     if (i == -2) { message = "Такой фрагмент встречается в файле в нескольких местах, не понятно, где менять. Запусти действие ещё раз."; proposal = null; return }
                     if (i < 0) { message = "Код изменился, пока ИИ думал. Запусти действие ещё раз."; proposal = null; return }
                     s = i; e = i + p.original.length
-                } else if (p.start != p.base.length) { s = state.cursor; e = s } // вставка у курсора
-                else { s = t.length; e = t.length } // дописывание в конец
+                } else if (p.appendToEnd) { s = t.length; e = t.length } // дописывание в конец (тесты)
+                else if (p.start == 0 && p.end == p.base.length && p.base.isBlank()) { // был пустой файл
+                    if (t.isBlank()) { s = 0; e = t.length } else { s = state.cursor; e = s }
+                } else { s = state.cursor; e = s } // вставка у курсора
             }
             s = s.coerceIn(0, t.length); e = e.coerceIn(s, t.length)
             val nt = t.substring(0, s) + p.text + t.substring(e)
@@ -326,7 +334,7 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
         Column(Modifier.fillMaxWidth().background(Color(0xFF331817)).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("✨ " + (if (AiEngine.statusText.isNotEmpty()) AiEngine.statusText else busy ?: "Помощник занят другим запросом…"), color = Color(0xFFE3B341), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Button(
+                if (busy != null) Button(
                     onClick = { host.stop() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.Black)
                 ) { Text("Стоп", fontSize = 12.sp) }

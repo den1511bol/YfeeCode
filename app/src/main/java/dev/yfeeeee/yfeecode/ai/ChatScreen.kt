@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -142,7 +143,12 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
             TextButton(onClick = { showKb = !showKb }) { Text(if (showKb) "⌨ скрыть" else "⌨ клавиатура", color = Muted, fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
             if (AiEngine.generating) {
-                Button(onClick = { AiEngine.cancel() }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text("Стоп") }
+                if (AiChat.pendingReply != null) {
+                    Button(onClick = { AiEngine.cancel() }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text("Стоп") }
+                } else {
+                    // генерация идёт из редактора: «Стоп» здесь не показываем, чтобы не оборвать чужую задачу
+                    Text("Помощник занят другой задачей", color = Muted, fontSize = 12.sp)
+                }
             } else {
                 Button(
                     onClick = { val t = input.text; if (t.isNotBlank() && send(t)) input.replaceAll("") }, // отклонено: текст остаётся
@@ -207,6 +213,19 @@ private fun ModelStatusCard() {
     // availabilityChecked не Compose-состояние: до прогрева библиотеки опрашиваем его сами
     var checked by remember { mutableStateOf(LlamaBridge.availabilityChecked) }
     LaunchedEffect(checked) { while (!checked) { delay(300); checked = LlamaBridge.availabilityChecked } }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Удалить модель?") },
+        text = { Text("Её придётся скачивать заново.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmDelete = false
+                AiEngine.cancel(); AiEngine.unload(); ModelManager.delete(ctx)
+            }) { Text("Удалить", color = Color(0xFFEF4444)) }
+        },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } }
+    )
     if (ready && AiPrefs.enabled && checked && LlamaBridge.available) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -214,7 +233,7 @@ private fun ModelStatusCard() {
                 color = Green, fontSize = 11.sp, modifier = Modifier.weight(1f)
             )
             TextButton(
-                onClick = { AiEngine.unload(); ModelManager.delete(ctx) },
+                onClick = { confirmDelete = true },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) { Text("Удалить модель", color = Accent, fontSize = 11.sp) }
         }
@@ -254,8 +273,7 @@ private fun ModelStatusCard() {
                         TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена", color = Accent) }
                         // DownloadManager не меняет тип сети на лету: перезапуск с новым «Только Wi-Fi»
                         if (ModelManager.wifiChangeNeedsRestart(ctx)) TextButton(onClick = {
-                            ModelManager.cancel(ctx)
-                            ModelManager.startDownload(ctx, model, AiPrefs.wifiOnly)
+                            ModelManager.restartDownload(ctx, model, AiPrefs.wifiOnly)
                         }) { Text("Перезапустить загрузку", color = Green) }
                     }
                 } else if (st !is ModelManager.State.Verifying) {

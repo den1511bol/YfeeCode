@@ -142,7 +142,10 @@ object AiEngine {
     )
 
     /** Запрос в режиме чата. [messages] — полная история с system первым сообщением. */
-    fun chat(ctx: Context, messages: List<Pair<String, String>>, spec: GenSpec, strict: Boolean = false, onDone: (AiResult) -> Unit) {
+    fun chat(ctx: Context, messages: List<Pair<String, String>>, spec0: GenSpec, strict: Boolean = false, onDone: (AiResult) -> Unit) {
+        // сначала причина недоступности (нет библиотеки / модели): она понятнее, чем «слишком много кода»
+        problem(ctx)?.let { onDone(AiResult("", false, it)); return }
+        val spec = Prompts.forCtx(spec0, ctxFor(ctx))
         // задачи правок (strict): код резать нельзя, лучше честно отказать, чем получить ответ на огрызок
         if (strict && !AiLogic.fits(messages, promptBudget(spec, ctx))) { onDone(AiResult("", false, TOO_BIG)); return }
         submit(ctx, onDone) {
@@ -337,7 +340,10 @@ object AiChat {
         while (messages.size > MAX_MSGS) messages.removeAt(0)
         pendingReply = reply
         AiEngine.chat(ctx, hist, Prompts.CHAT) { r ->
-            if (pendingReply === reply) pendingReply = null
+            val stillThere = pendingReply === reply
+            if (stillThere) pendingReply = null
+            // чат очищен во время генерации: результат (и ошибка) в новый чат не попадает
+            if (!stillThere && reply !in messages) return@chat
             when {
                 !r.ok -> { messages.remove(reply); messages.add(ChatMsg("assistant", r.error ?: "Ошибка", isError = true)) }
                 r.text.isBlank() -> { messages.remove(reply); if (!r.cancelled) messages.add(ChatMsg("assistant", "Пустой ответ. Попробуй переформулировать вопрос.", isError = true)) }

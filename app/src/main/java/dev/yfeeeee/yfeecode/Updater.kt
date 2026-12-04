@@ -59,7 +59,10 @@ object Updater {
                 remoteSha = Regex("""Commit:\s*([0-9a-f]{7,40})""").find(body)?.groupValues?.get(1).orEmpty()
                 val assets = json.optJSONArray("assets")
                 apkUrl = if (assets != null && assets.length() > 0) assets.getJSONObject(0).optString("browser_download_url") else ""
-                val newer = remoteSha.isNotEmpty() && apkUrl.isNotEmpty() && currentSha != "dev" && remoteSha != currentSha
+                // build number of the release (absent in old release notes): never "update" down to an older or equal build
+                val remoteRun = Regex("""Run:\s*(\d+)""").find(body)?.groupValues?.get(1)?.toLongOrNull()
+                val notDowngrade = remoteRun == null || remoteRun > BuildConfig.VERSION_CODE
+                val newer = notDowngrade && remoteSha.isNotEmpty() && apkUrl.isNotEmpty() && currentSha != "dev" && remoteSha != currentSha
                 available = newer
                 if (newer) ready = cachedApk(ctx)?.let { verify(ctx, it) } == true
                 status = when {

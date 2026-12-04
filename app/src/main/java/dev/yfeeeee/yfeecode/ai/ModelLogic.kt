@@ -98,6 +98,9 @@ object ModelLogic {
     /** Failure counter after one more failed download. */
     fun nextFailCount(c: Int): Int = if (c < 0) 1 else if (c >= 1000) c else c + 1
 
+    /** A row in this state is still alive (running, queued, paused): a new enqueue of the same model must keep it. */
+    fun isActiveKind(k: Kind): Boolean = k == Kind.QUEUED || k == Kind.WAITING_WIFI || k == Kind.DOWNLOADING
+
     /** Manual start is ignored while a download is already running. */
     fun canStartManually(busy: Boolean): Boolean = !busy
 

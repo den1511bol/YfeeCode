@@ -48,6 +48,11 @@ fun main() {
     check("wifi change active", L.wifiChangeNeedsRestart(true, true, false))
     check("wifi same", !L.wifiChangeNeedsRestart(true, true, true))
     check("wifi inactive", !L.wifiChangeNeedsRestart(false, true, false))
+    // active download rows are kept
+    check("active queued", L.isActiveKind(L.classify(L.ST_PENDING, 0, 0, 100, true, 100).kind))
+    check("active paused wifi", L.isActiveKind(L.classify(L.ST_PAUSED, 3, 0, 100, true, 100).kind))
+    check("active running", L.isActiveKind(L.classify(L.ST_RUNNING, 0, 5, 100, true, 100).kind))
+    check("done not active", !L.isActiveKind(L.Kind.DONE) && !L.isActiveKind(L.Kind.FAILED))
     // misc
     check("size fmt", L.formatSize(1117320768L) == "1,04 ГБ" && L.formatSize(491400064L) == "469 МБ")
     check("needed", L.neededBytes(1000) == 1100L)

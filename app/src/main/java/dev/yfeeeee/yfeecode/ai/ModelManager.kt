@@ -69,7 +69,12 @@ object ModelManager {
     private fun addFail(ctx: Context, m: ModelInfo) {
         sp(ctx).edit().putInt(K_FAIL + m.id, ModelLogic.nextFailCount(failCount(ctx, m))).apply()
     }
-    private fun setState(s: State) { if (Looper.myLooper() == Looper.getMainLooper()) state = s else main.post { state = s } }
+    /** Synchronous mirror of [state] for background threads (the Compose state itself is written on the main thread only). */
+    @Volatile private var cur: State = State.NotDownloaded
+    private fun setState(s: State) {
+        cur = s
+        if (Looper.myLooper() == Looper.getMainLooper()) state = s else main.post { state = s }
+    }
     private fun setNote(n: String) { if (Looper.myLooper() == Looper.getMainLooper()) queueNote = n else main.post { queueNote = n } }
     private fun bg(name: String, work: () -> Unit) {
         Thread({ try { work() } catch (_: Exception) { } catch (_: OutOfMemoryError) { } }, name).apply { isDaemon = true; start() }
@@ -153,7 +158,7 @@ object ModelManager {
         // no download row: a finished file may be lying around (download completed in the background)
         val f = fileOf(app, m)
         if (f != null && f.isFile && f.length() == m.sizeBytes) verify(app, m, f)
-        else if (state !is State.Failed) setState(State.NotDownloaded) // keep a shown failure until the next start
+        else if (cur !is State.Failed) setState(State.NotDownloaded) // keep a shown failure until the next start
     }
 
     private fun query(ctx: Context, id: Long, m: ModelInfo): ModelLogic.View? {
@@ -258,11 +263,12 @@ object ModelManager {
     }
 
     private fun isBusy(s: State) = s is State.Queued || s is State.WaitingWifi || s is State.Downloading
+    private fun isBusyNow() = isBusy(cur)
 
     /** Explicit start (button). Resets the opt-out flag and the failure counter; ignored while a download runs. */
     fun startDownload(ctx: Context, model: ModelInfo, wifiOnly: Boolean) {
         val app = ctx.applicationContext
-        if (!ModelLogic.canStartManually(isBusy(state) || verifying.get())) return
+        if (!ModelLogic.canStartManually(isBusyNow() || verifying.get())) return
         AiPrefs.userOptOut = false
         AiPrefs.modelId = model.id
         AiPrefs.save(app)
@@ -272,11 +278,35 @@ object ModelManager {
         bg("ai-model-start") { enqueue(app, model, wifiOnly) }
     }
 
-    private fun enqueue(app: Context, model: ModelInfo, wifiOnly: Boolean) {
+    /** Restarts a running download with the current network type: drop + enqueue in the background under one lock. */
+    fun restartDownload(ctx: Context, model: ModelInfo, wifiOnly: Boolean) {
+        val app = ctx.applicationContext
+        if (verifying.get()) return
+        AiPrefs.userOptOut = false
+        AiPrefs.modelId = model.id
+        AiPrefs.save(app)
+        sp(app).edit().putInt(K_FAIL + model.id, 0).apply()
+        setNote("")
+        setState(if (wifiOnly) State.WaitingWifi else State.Queued)
+        bg("ai-model-restart") { enqueue(app, model, wifiOnly, restart = true) }
+    }
+
+    private fun enqueue(app: Context, model: ModelInfo, wifiOnly: Boolean, restart: Boolean = false) {
         synchronized(lock) {
             try {
                 if (verifying.get()) return
                 if (readyFile(app, model) != null) { setState(State.Ready); return }
+                if (!restart) {
+                    // the same model is already downloading / queued / waiting for Wi-Fi: keep it, do not lose progress
+                    val id = dlId(app)
+                    if (id >= 0 && sp(app).getString(K_DL_MODEL, "") == model.id) {
+                        val v = query(app, id, model)
+                        if (v != null && ModelLogic.isActiveKind(v.kind)) {
+                            refreshLocked(app)
+                            return
+                        }
+                    }
+                }
                 val dir = modelsDir(app)
                 if (dir == null) { setState(State.Failed("Нет доступа к памяти устройства")); return }
                 dropDownload(app)
@@ -342,11 +372,11 @@ object ModelManager {
      * DownloadManager cannot change it in place, so the UI may offer "Отмена" and "Скачать" again (restarts the file).
      */
     fun wifiChangeNeedsRestart(ctx: Context): Boolean =
-        ModelLogic.wifiChangeNeedsRestart(isBusy(state), sp(ctx).getBoolean(K_DL_WIFI, true), AiPrefs.wifiOnly)
+        ModelLogic.wifiChangeNeedsRestart(isBusyNow(), sp(ctx).getBoolean(K_DL_WIFI, true), AiPrefs.wifiOnly)
 
     /** For UI, about once per second: refreshes progress while a download is active. */
     fun poll(ctx: Context) {
-        if (isBusy(state)) refreshAsync(ctx)
+        if (isBusyNow()) refreshAsync(ctx)
     }
 
     /**
@@ -359,8 +389,9 @@ object ModelManager {
             val app = ctx.applicationContext
             val arm64 = Build.SUPPORTED_ABIS.contains("arm64-v8a")
             if (!arm64) return // checked first: the native library is not touched on unsupported devices
+            if (!LlamaBridge.warmUp()) return // no native library on this device: nothing to download for
             refresh(app)
-            val s = state
+            val s = cur
             val busy = isBusy(s) || s is State.Verifying || s is State.Failed
             val m = AiPrefs.selected(app)
             if (!ModelLogic.shouldAutoDownload(AiPrefs.enabled, AiPrefs.autoDownload, AiPrefs.userOptOut, busy, s is State.Ready, failCount(app, m), arm64)) return
