@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import com.chaquo.python.Python
+import dev.yfeeeee.yfeecode.ai.AiActions
+import dev.yfeeeee.yfeecode.ai.AiEditorUi
+import dev.yfeeeee.yfeecode.ai.ChatScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,7 +51,7 @@ fun App(
 ) {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("session", android.content.Context.MODE_PRIVATE) }
-    var tab by remember { mutableIntStateOf(sp.getInt("tab", 0).coerceIn(0, 4)) }
+    var tab by remember { mutableIntStateOf(sp.getInt("tab", 0).coerceIn(0, 5)) }
     LaunchedEffect(tab) { sp.edit().putInt("tab", tab).apply() }
     var showSettings by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -151,7 +154,8 @@ fun App(
                         if (e.dirty) store.write(e.file, e.text)
                         open.removeAt(i); clampActive()
                     },
-                    goTerminal = { tab = 2 }
+                    goTerminal = { tab = 2 },
+                    onOpenChat = { tab = 5 }
                 )
                 2 -> TerminalScreen(term, open.getOrNull(active)?.file, dir) { p, line ->
                     val f = File(p).takeIf { it.isFile } ?: store.root.walkTopDown().firstOrNull { it.isFile && it.name == File(p).name }
@@ -162,6 +166,13 @@ fun App(
                     }
                 }
                 4 -> LinuxScreen(store)
+                5 -> ChatScreen(
+                    file = open.getOrNull(active),
+                    onInsert = { code ->
+                        val st = open.getOrNull(active)
+                        if (st != null) { AiActions.insertAtCursor(st, code); tab = 1; true } else false
+                    }
+                )
                 else -> LearnScreen()
             }
         }
@@ -205,7 +216,7 @@ fun App(
             }
         )
         NavigationBar(containerColor = Color(0xFF240B0B)) {
-            listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory)
+            listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory, "ИИ" to Icons.Default.AutoAwesome)
                 .forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(selected = tab == i, onClick = { tab = i },
                         icon = { Icon(icon, label) }, label = { Text(label) })
@@ -372,7 +383,8 @@ private fun FileRow(name: String, isDir: Boolean, onRename: () -> Unit, onDelete
 @Composable
 fun EditorScreen(
     open: List<EditorState>, active: Int, store: FileStore, term: TerminalState,
-    onExport: (File) -> Unit, onSelect: (Int) -> Unit, onClose: (Int) -> Unit, goTerminal: () -> Unit
+    onExport: (File) -> Unit, onSelect: (Int) -> Unit, onClose: (Int) -> Unit, goTerminal: () -> Unit,
+    onOpenChat: () -> Unit = {}
 ) {
     val state = open.getOrNull(active)
     if (state == null) {
@@ -403,6 +415,7 @@ fun EditorScreen(
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))
     var syntaxErr by remember(state) { mutableStateOf("") }
+    val aiHost = remember(state) { AiActions.host(state) } // ИИ-помощник (developer: @yfeeeee)
     val spE = LocalContext.current.getSharedPreferences("session", android.content.Context.MODE_PRIVATE)
     LaunchedEffect(state.text) {
         delay(1500) // autosave 1.5 s after the last edit
@@ -463,6 +476,7 @@ fun EditorScreen(
             ToolIcon(Icons.Default.ArrowBack, "Назад к месту вызова") {
                 if (state.backPos >= 0) { state.moveTo(state.backPos); state.backPos = -1 }
             }
+            ToolIcon(Icons.Default.AutoAwesome, "ИИ-помощник") { aiHost.menuOpen = true }
             ToolIcon(Icons.Default.Keyboard, "Клавиатура") { showKb = !showKb }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF240B0B)).horizontalScroll(rememberScrollState()),
@@ -523,6 +537,7 @@ fun EditorScreen(
         TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
             CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fx else null)
         }
+        AiEditorUi(aiHost, syntaxErr.takeIf { it.isNotEmpty() }?.let { "строка " + it.substringBefore("|") + ": " + it.substringAfter("|") }, onOpenChat)
         val sugg = remember(state.text, state.cursor) { Completer.suggest(state.text, state.cursor, state.lang) }
         if (showKb && !findOpen && sugg.isNotEmpty()) {
             Row(
