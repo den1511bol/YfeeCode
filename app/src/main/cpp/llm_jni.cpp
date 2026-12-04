@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "llm_core.h"
@@ -43,13 +44,16 @@ void append_utf8(std::string & out, uint32_t cp) {
     }
 }
 
-// Java String -> standard UTF-8 (lone surrogates become U+FFFD)
-std::string to_utf8(JNIEnv * env, jstring s) {
-    std::string out;
-    if (!s) return out;
+// Java String -> standard UTF-8 (lone surrogates become U+FFFD). Returns false when a JNI call failed: a Java
+// exception (e.g. OutOfMemoryError) is then pending and is left for the Kotlin caller; the caller must return
+// right away without making more JNI calls.
+bool to_utf8(JNIEnv * env, jstring s, std::string & out) {
+    out.clear();
+    if (!s) return true;
     const jsize n = env->GetStringLength(s);
+    if (env->ExceptionCheck()) return false;
     const jchar * c = env->GetStringChars(s, nullptr);
-    if (!c) return out;
+    if (!c || env->ExceptionCheck()) return false;
     out.reserve(static_cast<size_t>(n));
     for (jsize i = 0; i < n; ++i) {
         uint32_t u = c[i];
@@ -66,7 +70,7 @@ std::string to_utf8(JNIEnv * env, jstring s) {
         append_utf8(out, u);
     }
     env->ReleaseStringChars(s, c);
-    return out;
+    return true;
 }
 
 // UTF-8 -> Java String (input is sanitized first, so it is always valid)
@@ -103,9 +107,12 @@ bool read_strings(JNIEnv * env, jobjectArray arr, std::vector<std::string> & out
     const jsize n = env->GetArrayLength(arr);
     for (jsize i = 0; i < n; ++i) {
         jstring s = static_cast<jstring>(env->GetObjectArrayElement(arr, i));
-        if (env->ExceptionCheck()) { env->ExceptionClear(); return false; }
-        out.push_back(to_utf8(env, s));
+        if (env->ExceptionCheck()) return false;
+        std::string t;
+        const bool ok = to_utf8(env, s, t);
         if (s) env->DeleteLocalRef(s);   // local refs are released inside the loop (CheckJNI, long arrays)
+        if (!ok) return false;
+        out.push_back(std::move(t));
     }
     return true;
 }
@@ -168,7 +175,9 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *) {
 JNIEXPORT jboolean JNICALL
 Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeLoad(JNIEnv * env, jobject, jstring path, jint nCtx, jint nThreads) {
     try {
-        return yfeellm::load(to_utf8(env, path), nCtx, nThreads) ? JNI_TRUE : JNI_FALSE;
+        std::string p;
+        if (!to_utf8(env, path, p)) return JNI_FALSE;   // exception stays pending for Kotlin
+        return yfeellm::load(p, nCtx, nThreads) ? JNI_TRUE : JNI_FALSE;
     } catch (...) {
         yfeellm::setLastError("Внутренняя ошибка при загрузке модели");
         return JNI_FALSE;
@@ -192,7 +201,7 @@ Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeChat(JNIEnv * env, jobject, jobje
         std::vector<std::string> r, c;
         if (!read_strings(env, roles, r) || !read_strings(env, contents, c)) {
             yfeellm::setLastError("Не удалось прочитать сообщения");
-            return empty_string(env);
+            return env->ExceptionCheck() ? nullptr : empty_string(env);
         }
         Callback callback(env, cb);
         std::string out;
@@ -210,13 +219,15 @@ Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeComplete(JNIEnv * env, jobject, j
         jfloat temperature, jfloat topP, jint topK, jfloat repeatPenalty, jobjectArray stops, jobject cb) {
     try {
         std::vector<std::string> st;
+        std::string pr;
+        if (!to_utf8(env, prompt, pr)) return nullptr;
         if (!read_strings(env, stops, st)) {
             yfeellm::setLastError("Не удалось прочитать стоп-строки");
-            return empty_string(env);
+            return env->ExceptionCheck() ? nullptr : empty_string(env);
         }
         Callback callback(env, cb);
         std::string out;
-        yfeellm::complete(to_utf8(env, prompt), st, make_params(maxTokens, temperature, topP, topK, repeatPenalty),
+        yfeellm::complete(pr, st, make_params(maxTokens, temperature, topP, topK, repeatPenalty),
                           [&callback](const std::string & piece) { return callback(piece); }, out);
         return to_jstring(env, out);
     } catch (...) {
@@ -228,6 +239,21 @@ Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeComplete(JNIEnv * env, jobject, j
 JNIEXPORT void JNICALL
 Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeCancel(JNIEnv *, jobject) {
     yfeellm::cancel();
+}
+
+JNIEXPORT void JNICALL
+Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeResetCancel(JNIEnv *, jobject) {
+    yfeellm::resetCancel();
+}
+
+// Folder with libggml-cpu-*.so (applicationInfo.nativeLibraryDir); must be called before the first load/sysInfo.
+JNIEXPORT void JNICALL
+Java_dev_yfeeeee_yfeecode_ai_LlamaBridge_nativeSetBackendDir(JNIEnv * env, jobject, jstring dir) {
+    try {
+        std::string d;
+        if (!to_utf8(env, dir, d)) return;
+        yfeellm::setBackendDir(d);
+    } catch (...) {}
 }
 
 JNIEXPORT jstring JNICALL

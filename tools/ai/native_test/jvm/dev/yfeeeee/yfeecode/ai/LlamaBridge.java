@@ -12,6 +12,8 @@ public final class LlamaBridge {
     public native String nativeComplete(String prompt, int maxTokens, float temperature, float topP, int topK,
                                         float repeatPenalty, String[] stops, TokenCallback cb);
     public native void nativeCancel();
+    public native void nativeResetCancel();
+    public native void nativeSetBackendDir(String dir);
     public native String nativeLastError();
     public native String nativeSysInfo();
 }

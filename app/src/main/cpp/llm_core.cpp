@@ -39,6 +39,15 @@ std::vector<llama_token> g_cached;      // tokens that are in the KV cache (pref
 
 std::once_flag g_backend_once;
 
+// Set while this thread runs a request/load/unload (so also inside a TokenCb). g_run is not recursive:
+// a re-entrant call from the callback would deadlock, so it is refused with an error instead.
+thread_local bool t_in_request = false;
+struct InRequest {
+    InRequest() { t_in_request = true; }
+    ~InRequest() { t_in_request = false; }
+};
+const char kReentrantMsg[] = "Нельзя вызывать из колбэка токенов";
+
 constexpr int kBatch = 512;
 
 // ------------------------------------------------------------------------------------------------ helpers
@@ -195,13 +204,18 @@ SamplerPtr make_sampler(const llama_vocab * vocab, const GenParams & p) {
     llama_sampler_chain_params cp = llama_sampler_chain_default_params();
     cp.no_perf = true;
     SamplerPtr chain(llama_sampler_chain_init(cp));
+    // top_k goes first: the penalty sampler walks every candidate, and the vocabulary has ~150k of them
+    const bool greedy = p.temperature <= 0.0f;
+    const int topK = (p.topK > 0) ? p.topK : (greedy ? 40 : 0);
+    if (topK > 0 && (!greedy || p.repeatPenalty > 1.0f)) {
+        llama_sampler_chain_add(chain.get(), llama_sampler_init_top_k(topK));
+    }
     if (p.repeatPenalty > 1.0f) {
         llama_sampler_chain_add(chain.get(), llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, p.repeatPenalty, 0.0f, 0.0f));
     }
-    if (p.temperature <= 0.0f) {
+    if (greedy) {
         llama_sampler_chain_add(chain.get(), llama_sampler_init_greedy());
     } else {
-        if (p.topK > 0) llama_sampler_chain_add(chain.get(), llama_sampler_init_top_k(p.topK));
         if (p.topP > 0.0f && p.topP < 1.0f) llama_sampler_chain_add(chain.get(), llama_sampler_init_top_p(p.topP, 1));
         llama_sampler_chain_add(chain.get(), llama_sampler_init_temp(p.temperature));
         const uint32_t seed = static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
@@ -421,20 +435,26 @@ void setLastError(const std::string & msg) {
 }
 
 void cancel() { g_cancel.store(true); }
+void resetCancel() { g_cancel.store(false); }
+bool wasCancelled() { return lastError() == kCancelled; }
 
 bool isLoaded() { return g_loaded.load(); }
 
 void unload() {
+    if (t_in_request) { setLastError(kReentrantMsg); return; }
     g_cancel.store(true);                 // do not wait for a long generation
     std::lock_guard<std::mutex> lk(g_run);
+    InRequest in;
     unload_locked();
     g_cancel.store(false);
 }
 
 bool load(const std::string & path, int nCtx, int nThreads) {
-    g_cancel.store(true);
+    if (t_in_request) { setLastError(kReentrantMsg); return false; }
+    g_cancel.store(true);                 // interrupts a running request so the lock is released soon
     std::lock_guard<std::mutex> lk(g_run);
-    g_cancel.store(false);
+    InRequest in;
+    g_cancel.store(false);                // a Stop pressed from now on cancels this load
     setLastError("");
     return guarded([&]() -> bool {
         unload_locked();
@@ -461,6 +481,10 @@ bool load(const std::string & path, int nCtx, int nThreads) {
         mp.progress_callback_user_data = nullptr;
         g_model = llama_model_load_from_file(path.c_str(), mp);
         if (!g_model) {
+            if (g_cancel.load()) {        // Stop during loading is not a load error
+                setLastError(kCancelled);
+                return false;
+            }
             std::string why;
             {
                 std::lock_guard<std::mutex> m(g_msg_mtx);
@@ -491,6 +515,10 @@ bool load(const std::string & path, int nCtx, int nThreads) {
         g_ctx = llama_init_from_model(g_model, cp);
         if (!g_ctx) {
             unload_locked();
+            if (g_cancel.load()) {
+                setLastError(kCancelled);
+                return false;
+            }
             std::string why;
             {
                 std::lock_guard<std::mutex> m(g_msg_mtx);
@@ -509,9 +537,10 @@ bool load(const std::string & path, int nCtx, int nThreads) {
 bool complete(const std::string & prompt, const std::vector<std::string> & stops,
               const GenParams & params, const TokenCb & cb, std::string & out) {
     out.clear();
+    if (t_in_request) { setLastError(kReentrantMsg); return false; }
     std::lock_guard<std::mutex> lk(g_run);
-    g_cancel.store(false);
-    setLastError("");
+    InRequest in;
+    setLastError("");   // g_cancel is NOT reset here: a Stop that arrived before the start must still work (resetCancel())
     return guarded([&]() -> bool {
         if (!g_loaded) {
             setLastError("Модель не загружена");
@@ -536,9 +565,10 @@ bool complete(const std::string & prompt, const std::vector<std::string> & stops
 bool chat(const std::vector<std::string> & roles, const std::vector<std::string> & contents,
           const GenParams & params, const TokenCb & cb, std::string & out) {
     out.clear();
+    if (t_in_request) { setLastError(kReentrantMsg); return false; }
     std::lock_guard<std::mutex> lk(g_run);
-    g_cancel.store(false);
-    setLastError("");
+    InRequest in;
+    setLastError("");   // g_cancel is NOT reset here: a Stop that arrived before the start must still work (resetCancel())
     return guarded([&]() -> bool {
         if (!g_loaded) {
             setLastError("Модель не загружена");
@@ -614,7 +644,10 @@ std::string sysInfo() {
     std::string s;
     try {
         ensure_backend();
-        std::unique_lock<std::mutex> lk(g_run, std::try_to_lock);  // a running request must not delay this call
+        // a running request must not delay this call; inside a callback this thread already owns g_run
+        std::unique_lock<std::mutex> lk(g_run, std::defer_lock);
+        if (!t_in_request) lk.try_lock();
+        const bool own = lk.owns_lock() || t_in_request;
         const char * si = llama_print_system_info();
         s = si ? si : "";
         s += "\nbackend variant: ";
@@ -623,14 +656,14 @@ std::string sysInfo() {
 #else
         s += "static";
 #endif
-        if (lk.owns_lock() && g_loaded) {
+        if (own && g_loaded) {
             char desc[256] = {0};
             llama_model_desc(g_model, desc, sizeof(desc));
             s += "\nmodel: ";
             s += desc;
             s += ", n_ctx=" + std::to_string(g_n_ctx) + ", threads=" + std::to_string(llama_n_threads(g_ctx));
         } else {
-            s += lk.owns_lock() ? "\nmodel: not loaded" : "\nmodel: busy";
+            s += own ? "\nmodel: not loaded" : "\nmodel: busy";
         }
     } catch (...) {
     }

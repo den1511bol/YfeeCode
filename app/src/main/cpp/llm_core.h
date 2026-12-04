@@ -42,7 +42,17 @@ bool chat(const std::vector<std::string> & roles, const std::vector<std::string>
 bool complete(const std::string & prompt, const std::vector<std::string> & stops,
               const GenParams & params, const TokenCb & cb, std::string & out);
 
-void cancel();                       // safe from any thread, never blocks
+// Message of lastError() after a load aborted by cancel()/unload() (Stop pressed while loading): not a failure.
+constexpr const char * kCancelled = "cancelled";
+
+// Cancellation: cancel() is safe from any thread and never blocks. The flag is NOT cleared by chat()/complete(),
+// so a cancel that arrives between requests stops the next request right after it starts (empty answer, ok).
+// The caller calls resetCancel() once before every new user request. load() clears the flag itself when it
+// starts, a Stop during the load makes it return false with lastError() == kCancelled (wasCancelled()).
+// Calling load/unload/chat/complete from inside a TokenCb is refused with an error (no deadlock).
+void cancel();
+void resetCancel();
+bool wasCancelled();
 std::string lastError();
 void setLastError(const std::string & msg);
 std::string sysInfo();

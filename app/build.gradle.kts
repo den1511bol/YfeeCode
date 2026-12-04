@@ -15,8 +15,10 @@ val llamaStaticArm = (project.findProperty("yfeeLlamaStaticArm") as String?) == 
 android {
     namespace = "dev.yfeeeee.yfeecode"
     compileSdk = 34
-    // Pinned to what ubuntu-latest has preinstalled (AGP 8.5 default is r26); used only when native code is built. Developer: @yfeeeee
-    if (llamaCppReady) ndkVersion = "26.3.11579264"
+    // NDK r27c (clang 18, 16 KB aligned libc++_shared.so and the new CPU variants); AGP 8.5.2 accepts any installed
+    // NDK >= r19 through ndkVersion (r26 is only its default). Keep in sync with .github/workflows/build.yml.
+    // Used only when native code is built. Developer: @yfeeeee
+    if (llamaCppReady) ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "dev.yfeeeee.yfeecode"
@@ -95,7 +97,9 @@ android {
         buildConfig = true
     }
     packaging {
-        jniLibs.useLegacyPackaging = true // extract native libs so proot can be executed
+        // Extract native libs so proot can be executed. The AI also depends on it: libggml-cpu-*.so are dlopen-ed at run
+        // time from the native library folder (see LlamaBridge.setBackendDir / applicationInfo.nativeLibraryDir).
+        jniLibs.useLegacyPackaging = true
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 }

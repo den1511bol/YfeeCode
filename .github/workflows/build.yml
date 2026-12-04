@@ -90,13 +90,14 @@ jobs:
           git checkout -q FETCH_HEAD
           git log -1
 
-      # app/build.gradle.kts pins ndkVersion 26.3.11579264 (default NDK of AGP 8.5 is r26) and CMake 3.22.1.
-      # Both are preinstalled on ubuntu-latest; this step only installs them if the image ever drops them.
+      # app/build.gradle.kts pins ndkVersion 27.2.12479018 (NDK r27c) and CMake 3.22.1. r27 is needed for 16 KB aligned
+      # libc++_shared.so and for the newer CPU variants of ggml; AGP 8.5.2 takes it through ndkVersion.
+      # They may be preinstalled on ubuntu-latest; this step installs them if not.
       - name: Prepare NDK and CMake
         run: |
           set -e
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          ndk=26.3.11579264
+          ndk=27.2.12479018
           cm=3.22.1
           ls "$sdk/ndk" "$sdk/cmake" || true
           if [ ! -d "$sdk/ndk/$ndk" ] || [ ! -d "$sdk/cmake/$cm" ]; then
@@ -105,6 +106,7 @@ jobs:
             sdkmanager --install "cmake;$cm" "ndk;$ndk"
           fi
           test -d "$sdk/ndk/$ndk" && test -d "$sdk/cmake/$cm"
+          echo "ANDROID_NDK_PINNED=$sdk/ndk/$ndk" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         env:
@@ -116,12 +118,44 @@ jobs:
           apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           libs=$(unzip -l "$apk" | grep 'lib/arm64-v8a/' || true)
           echo "$libs"
-          if ! echo "$libs" | grep -q 'libyfeellm.so'; then
-            echo "::error::libyfeellm.so is missing in the APK (lib/arm64-v8a): the native AI library was not built or not packaged"
+          missing=""
+          for l in libyfeellm.so libllama.so libggml.so libggml-base.so libc++_shared.so; do
+            echo "$libs" | grep -q "/$l\$" || missing="$missing $l"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing in the APK (lib/arm64-v8a):$missing. The native AI library was not built or not packaged"
             exit 1
           fi
+          # Runtime-selected CPU backends (default mode) need libggml-cpu-*.so; only the static mode may go without them
           if ! echo "$libs" | grep -q 'libggml-cpu'; then
-            echo "::warning::No libggml-cpu*.so in the APK: fine only for the static mode (-PyfeeLlamaStaticArm=true), otherwise the CPU backend is missing"
+            if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+              echo "static ARM mode: libggml-cpu-*.so is not required"
+            else
+              echo "::error::No libggml-cpu-*.so in the APK: the CPU backend would be missing at run time (the AI would not start). Build with -PyfeeLlamaStaticArm=true or fix the packaging"
+              exit 1
+            fi
+          fi
+          # 16 KB page alignment of every native library (Android 15+ requirement). Not critical (the AI is optional): warn only.
+          readelf="$(ls "${ANDROID_NDK_PINNED:-/nonexistent}"/toolchains/llvm/prebuilt/*/bin/llvm-readelf 2>/dev/null | head -1)"
+          [ -n "$readelf" ] || readelf="$(command -v llvm-readelf || command -v readelf || true)"
+          if [ -z "$readelf" ]; then
+            echo "::warning::readelf not found, skipping the 16 KB alignment check"
+          else
+            tmp=$(mktemp -d)
+            unzip -q -o "$apk" 'lib/arm64-v8a/*.so' -d "$tmp"
+            bad=""
+            for f in "$tmp"/lib/arm64-v8a/*.so; do
+              al=$("$readelf" -lW "$f" | awk '$1=="LOAD"{print $NF}' | sort -u)
+              for a in $al; do
+                # LOAD alignment must be a multiple of 0x4000
+                if [ $(( a % 16384 )) -ne 0 ]; then bad="$bad $(basename "$f")($a)"; break; fi
+              done
+            done
+            if [ -n "$bad" ]; then
+              echo "::warning::Native libraries without 16 KB alignment (Align must be 0x4000):$bad"
+            else
+              echo "All lib/arm64-v8a/*.so are 16 KB aligned"
+            fi
           fi
 
       - uses: actions/upload-artifact@v4

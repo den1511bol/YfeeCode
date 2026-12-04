@@ -8,3 +8,9 @@ __pycache__/
 
 # llama.cpp is cloned by CI at the commit from app/src/main/cpp/LLAMA_COMMIT
 app/src/main/cpp/llama.cpp/
+
+# Native build output (CMake/Ninja via AGP)
+.cxx/
+app/.cxx/
+.externalNativeBuild/
+app/.externalNativeBuild/

@@ -66,6 +66,7 @@ static Run run_chat(const std::vector<std::string> & roles, const std::vector<st
     p.temperature = temp;
     auto t0 = Clock::now();
     Clock::time_point tf{}, tl{};
+    resetCancel();
     r.ok = chat(roles, contents, p, [&](const std::string & piece) {
         auto now = Clock::now();
         if (r.pieces.empty()) tf = now;
@@ -181,14 +182,52 @@ static void t_cancel() {
     Run r5 = run_chat({"user"}, {"Посчитай от 1 до 100 словами."}, 300, 0.2f, [&](const std::string &) { return ++cnt < 3; });
     CHECK(r5.ok && r5.pieces.size() == 3, "callback false stops after that piece");
     // cancel called when idle must not break the next request
+    // a cancel that arrives between requests (no resetCancel) stops the next request right after its start
     cancel();
-    Run r6 = run_chat({"user"}, {"Скажи привет."}, 20);
-    CHECK(r6.ok && !r6.joined.empty(), "an idle cancel does not affect the next request");
+    {
+        std::string o;
+        bool ok = chat({"user"}, {"Скажи привет."}, GenParams{}, nullptr, o);
+        CHECK(ok && o.empty(), "a cancel that came before the request stops it at once (ok, empty)");
+    }
+    Run r6 = run_chat({"user"}, {"Скажи привет."}, 20);   // run_chat calls resetCancel() first
+    CHECK(r6.ok && !r6.joined.empty(), "after resetCancel() the next request works");
+    // re-entrant calls from the callback are refused instead of dead-locking
+    {
+        std::string o, inner;
+        bool inner_ok = true, inner_unload_err = false;
+        resetCancel();
+        GenParams gp; gp.maxTokens = 8; gp.temperature = 0.0f;
+        bool ok = chat({"user"}, {"Скажи привет."}, gp, [&](const std::string &) {
+            std::string x;
+            inner_ok = chat({"user"}, {"x"}, GenParams{}, nullptr, x);
+            bool l = load(g_model, 512, 2);
+            inner_ok = inner_ok || l;
+            unload();
+            inner_unload_err = !lastError().empty();
+            return false;
+        }, o);
+        CHECK(ok && !inner_ok && inner_unload_err && isLoaded(), "re-entrant load/unload/chat from the callback is refused, no deadlock");
+        (void)sysInfo();
+    }
+    // Stop during loading: load returns false with the "cancelled" marker, not a load error
+    {
+        unload();
+        std::atomic<bool> done{false};
+        std::thread spam([&] { while (!done) { cancel(); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } });
+        bool ok = load(g_model, g_ctx, 4);
+        bool wc = wasCancelled();
+        done = true; spam.join();
+        std::printf("  load under cancel: ok=%d cancelled=%d err=%s\n", ok, wc, lastError().c_str());
+        CHECK(!ok && wc && !isLoaded(), "Stop during load: false + lastError == cancelled");
+        resetCancel();
+        CHECK(load_model(), "load works again after a cancelled load");
+    }
 }
 
 static void t_fim() {
     std::printf("[fim]\n");
     CHECK(load_model(), "load");
+    resetCancel();
     GenParams p; p.maxTokens = 64; p.temperature = 0.0f;
     std::string out;
     std::string prompt = "<|fim_prefix|>def factorial(n):\n    if n <= 1:\n        return 1\n    return <|fim_suffix|>\n\nprint(factorial(5))\n<|fim_middle|>";
@@ -257,6 +296,7 @@ static void t_overflow() {
     // complete with huge prompt
     GenParams p; p.maxTokens = 32; p.temperature = 0;
     std::string out;
+    resetCancel();
     bool ok = complete("<|fim_prefix|>" + huge + "<|fim_suffix|>\n<|fim_middle|>", {}, p, nullptr, out);
     CHECK(ok, "complete with a huge prompt does not crash (prompt tail is kept)");
     // small context + long answer must stop at the window

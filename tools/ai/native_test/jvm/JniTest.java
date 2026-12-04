@@ -41,6 +41,12 @@ public class JniTest {
         check(b.nativeLoad(args[0], 2048, 4), "load " + args[0]);
         check(b.nativeIsLoaded(), "isLoaded");
 
+        // sticky cancel: a cancel before the request stops it at once; resetCancel() re-arms
+        b.nativeCancel();
+        check(b.nativeChat(new String[]{"user"}, new String[]{"Привет"}, 20, 0f, 0.9f, 40, 1.0f, null).isEmpty() && b.nativeLastError().isEmpty(), "cancel before the request: empty answer, no error");
+        b.nativeResetCancel();
+        b.nativeSetBackendDir("/tmp");   // after the backend is initialised: must be harmless
+
         // 1. Cyrillic + emoji in the request, echo test
         final List<String> pieces = new ArrayList<>();
         final boolean[] allWellFormed = {true};
@@ -77,6 +83,7 @@ public class JniTest {
         // 5. cancel from another thread
         final AtomicInteger n3 = new AtomicInteger();
         Thread t = new Thread(() -> { try { Thread.sleep(700); } catch (InterruptedException e) {} b.nativeCancel(); });
+        b.nativeResetCancel();
         t.start();
         long t0 = System.nanoTime();
         String r6 = b.nativeChat(new String[]{"user"}, new String[]{"Напиши очень длинный рассказ про дракона, 2000 слов."}, 3000, 0.7f, 0.9f, 40, 1.05f, p -> { n3.incrementAndGet(); return true; });
@@ -84,6 +91,7 @@ public class JniTest {
         double dt = (System.nanoTime() - t0) / 1e9;
         check(dt < 3.0 && n3.get() > 3 && n3.get() < 400, String.format("cancel works (%.1fs, %d pieces)", dt, n3.get()));
 
+        b.nativeResetCancel();
         // 6. bad input
         check(b.nativeChat(new String[]{"user", "x"}, new String[]{"один"}, 10, 0.2f, 0.9f, 40, 1.05f, null).isEmpty() && !b.nativeLastError().isEmpty(), "mismatched arrays: empty result + error: " + b.nativeLastError());
         check(b.nativeChat(new String[0], new String[0], 10, 0.2f, 0.9f, 40, 1.05f, null).isEmpty(), "empty message list");
