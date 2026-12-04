@@ -71,7 +71,7 @@ object ModelManager {
     }
     /** Synchronous mirror of [state] for background threads (the Compose state itself is written on the main thread only). */
     @Volatile private var cur: State = State.NotDownloaded
-    private fun setState(s: State) {
+    private fun publishState(s: State) {
         cur = s
         if (Looper.myLooper() == Looper.getMainLooper()) state = s else main.post { state = s }
     }
@@ -121,14 +121,14 @@ object ModelManager {
     /** Re-reads the real situation (marker, file, DownloadManager row) into [state]. Call off the main thread when possible. */
     fun refresh(ctx: Context) {
         synchronized(lock) {
-            try { refreshLocked(ctx.applicationContext) } catch (_: Exception) { setState(State.NotDownloaded) }
+            try { refreshLocked(ctx.applicationContext) } catch (_: Exception) { publishState(State.NotDownloaded) }
         }
     }
 
     private fun refreshLocked(app: Context) {
         val m = AiPrefs.selected(app)
-        if (verifying.get()) { setState(State.Verifying); return }
-        if (readyFile(app, m) != null) { setState(State.Ready); return }
+        if (verifying.get()) { publishState(State.Verifying); return }
+        if (readyFile(app, m) != null) { publishState(State.Ready); return }
         val id = dlId(app)
         if (id >= 0 && sp(app).getString(K_DL_MODEL, "") != m.id) {
             // the row belongs to another model (the choice changed): drop it and its file
@@ -140,15 +140,15 @@ object ModelManager {
                 sp(app).edit().remove(K_DL_ID).remove(K_DL_MODEL).apply()
             } else {
                 when (v.kind) {
-                    ModelLogic.Kind.QUEUED -> { setNote(v.message); setState(State.Queued) }
-                    ModelLogic.Kind.WAITING_WIFI -> setState(State.WaitingWifi)
-                    ModelLogic.Kind.DOWNLOADING -> setState(State.Downloading(v.percent, v.bytes, v.total))
+                    ModelLogic.Kind.QUEUED -> { setNote(v.message); publishState(State.Queued) }
+                    ModelLogic.Kind.WAITING_WIFI -> publishState(State.WaitingWifi)
+                    ModelLogic.Kind.DOWNLOADING -> publishState(State.Downloading(v.percent, v.bytes, v.total))
                     ModelLogic.Kind.FAILED -> {
                         // count the failure, drop the row: nothing restarts by itself, only the "Download" button
                         addFail(app, m)
                         dropDownload(app)
                         cleanModels(app, null)
-                        setState(State.Failed(v.message))
+                        publishState(State.Failed(v.message))
                     }
                     ModelLogic.Kind.DONE -> verifyDone(app, m, id)
                 }
@@ -158,7 +158,7 @@ object ModelManager {
         // no download row: a finished file may be lying around (download completed in the background)
         val f = fileOf(app, m)
         if (f != null && f.isFile && f.length() == m.sizeBytes) verify(app, m, f)
-        else if (cur !is State.Failed) setState(State.NotDownloaded) // keep a shown failure until the next start
+        else if (cur !is State.Failed) publishState(State.NotDownloaded) // keep a shown failure until the next start
     }
 
     private fun query(ctx: Context, id: Long, m: ModelInfo): ModelLogic.View? {
@@ -193,17 +193,17 @@ object ModelManager {
             try { if (expected.exists()) expected.delete() } catch (_: Exception) { }
             if (f.renameTo(expected)) f = expected
         }
-        if (f == null) { setState(State.NotDownloaded); return }
+        if (f == null) { publishState(State.NotDownloaded); return }
         verify(app, m, f)
     }
 
     /** Size check right away, sha256 in a background thread (about 1 GB). */
     private fun verify(ctx: Context, m: ModelInfo, f: File) {
-        if (!f.isFile) { setState(State.NotDownloaded); return }
+        if (!f.isFile) { publishState(State.NotDownloaded); return }
         if (f.length() != m.sizeBytes) { corrupted(ctx, m, f); return }
         if (!verifying.compareAndSet(false, true)) return
         val myGen = gen.get()
-        setState(State.Verifying)
+        publishState(State.Verifying)
         Thread({
             var ok = false
             try { ok = ModelLogic.sha256Matches(m.sha256, sha256(f) { gen.get() != myGen } ?: "") } catch (_: Exception) { } catch (_: OutOfMemoryError) { }
@@ -212,7 +212,7 @@ object ModelManager {
                     verifying.set(false)
                     if (ok) {
                         sp(ctx).edit().putBoolean(K_READY + m.id, true).putString(K_PATH + m.id, f.absolutePath).apply()
-                        setState(State.Ready)
+                        publishState(State.Ready)
                     } else corrupted(ctx, m, f)
                 }
             }
@@ -224,7 +224,7 @@ object ModelManager {
         dropDownload(ctx)
         cleanModels(ctx, null)
         addFail(ctx, m)
-        setState(State.Failed(ModelLogic.CORRUPTED))
+        publishState(State.Failed(ModelLogic.CORRUPTED))
     }
 
     /** SHA-256 of the file as hex, or null if [cancelled] turned true while reading. */
@@ -274,7 +274,7 @@ object ModelManager {
         AiPrefs.save(app)
         sp(app).edit().putInt(K_FAIL + model.id, 0).apply()
         setNote("")
-        setState(if (wifiOnly) State.WaitingWifi else State.Queued) // immediate feedback, repeated taps are ignored
+        publishState(if (wifiOnly) State.WaitingWifi else State.Queued) // immediate feedback, repeated taps are ignored
         bg("ai-model-start") { enqueue(app, model, wifiOnly) }
     }
 
@@ -287,7 +287,7 @@ object ModelManager {
         AiPrefs.save(app)
         sp(app).edit().putInt(K_FAIL + model.id, 0).apply()
         setNote("")
-        setState(if (wifiOnly) State.WaitingWifi else State.Queued)
+        publishState(if (wifiOnly) State.WaitingWifi else State.Queued)
         bg("ai-model-restart") { enqueue(app, model, wifiOnly, restart = true) }
     }
 
@@ -295,7 +295,7 @@ object ModelManager {
         synchronized(lock) {
             try {
                 if (verifying.get()) return
-                if (readyFile(app, model) != null) { setState(State.Ready); return }
+                if (readyFile(app, model) != null) { publishState(State.Ready); return }
                 if (!restart) {
                     // the same model is already downloading / queued / waiting for Wi-Fi: keep it, do not lose progress
                     val id = dlId(app)
@@ -308,13 +308,13 @@ object ModelManager {
                     }
                 }
                 val dir = modelsDir(app)
-                if (dir == null) { setState(State.Failed("Нет доступа к памяти устройства")); return }
+                if (dir == null) { publishState(State.Failed("Нет доступа к памяти устройства")); return }
                 dropDownload(app)
                 cleanModels(app, null) // also removes the old partial file of this model: DownloadManager would rename the new one
                 dir.mkdirs()
                 val free = try { StatFs(dir.path).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
                 if (free < ModelLogic.neededBytes(model.sizeBytes)) {
-                    setState(State.Failed(ModelLogic.noSpaceMessage(model.sizeBytes)))
+                    publishState(State.Failed(ModelLogic.noSpaceMessage(model.sizeBytes)))
                     return
                 }
                 val req = DownloadManager.Request(Uri.parse(model.url))
@@ -329,10 +329,10 @@ object ModelManager {
                 if (!wifiOnly) req.setAllowedOverMetered(true).setAllowedOverRoaming(false)
                 val id = dm(app).enqueue(req)
                 sp(app).edit().putLong(K_DL_ID, id).putString(K_DL_MODEL, model.id).putBoolean(K_DL_WIFI, wifiOnly).apply()
-                setState(if (wifiOnly) State.WaitingWifi else State.Queued)
+                publishState(if (wifiOnly) State.WaitingWifi else State.Queued)
                 refreshLocked(app)
             } catch (e: Exception) {
-                setState(State.Failed("Не удалось начать загрузку"))
+                publishState(State.Failed("Не удалось начать загрузку"))
             }
         }
     }
@@ -346,7 +346,7 @@ object ModelManager {
             cleanModels(app, null)
             AiPrefs.userOptOut = true
             AiPrefs.save(app)
-            setState(State.NotDownloaded)
+            publishState(State.NotDownloaded)
         }
     }
 
@@ -363,7 +363,7 @@ object ModelManager {
             cleanModels(app, null)
             AiPrefs.userOptOut = true
             AiPrefs.save(app)
-            setState(State.NotDownloaded)
+            publishState(State.NotDownloaded)
         }
     }
 
