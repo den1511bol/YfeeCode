@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -24,10 +25,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.yfeeeee.yfeecode.CodeEditor
+import dev.yfeeeee.yfeecode.DevKeyboard
 import dev.yfeeeee.yfeecode.EditorState
+import dev.yfeeeee.yfeecode.TypingFxBox
+import dev.yfeeeee.yfeecode.TypingFxPrefs
+import dev.yfeeeee.yfeecode.rememberTypingFxController
 import dev.yfeeeee.yfeecode.Lang
-import dev.yfeeeee.yfeecode.NameDialog
-import java.util.WeakHashMap
+import java.io.File
 
 enum class AiAction(val label: String) {
     EXPLAIN("Объяснить код"),
@@ -51,7 +58,9 @@ class Proposal(
     /** Текст редактора на момент запроса. */
     val base: String,
     val note: String? = null,
-    val warning: String? = null
+    val warning: String? = null,
+    /** Ответ оборван (упёрлись в лимит токенов): замену нельзя принимать без явного подтверждения. */
+    val truncated: Boolean = false
 )
 
 /**
@@ -80,6 +89,7 @@ class AiActionHost(val state: EditorState) {
             val base = state.text
             val (s, e, code) = scope()
             val what = if (state.hasSel) "выделение" else "весь файл"
+            val nCtx = AiEngine.ctxFor(ctx)
             when (action) {
                 AiAction.ASK -> {
                     AiChat.attach = true
@@ -90,7 +100,7 @@ class AiActionHost(val state: EditorState) {
                     if (code.isBlank()) { message = "Нечего объяснять: файл пуст."; return }
                     explainTitle = "Объяснение ($what)"; explainText = ""; explainOpen = true
                     busy = "Объясняю…"
-                    AiEngine.chat(ctx, Prompts.explain(lang, code), Prompts.EXPLAIN) { r ->
+                    AiEngine.chat(ctx, Prompts.explain(lang, code), Prompts.EXPLAIN, strict = true) { r ->
                         busy = null
                         if (!r.ok) { explainOpen = false; message = r.error } else { explainText = r.text }
                     }
@@ -108,26 +118,28 @@ class AiActionHost(val state: EditorState) {
                 }
                 AiAction.FIX, AiAction.OPTIMIZE, AiAction.COMMENT -> {
                     if (code.isBlank()) { message = "Нечего менять: файл пуст."; return }
-                    if (code.length > Prompts.EDIT_MAX_CHARS) {
-                        message = "Кода слишком много для правки целиком (${code.length} символов, максимум ${Prompts.EDIT_MAX_CHARS}). Выдели нужный фрагмент."
+                    val maxEdit = Prompts.editMaxChars(nCtx)
+                    if (code.length > maxEdit) {
+                        message = "Кода слишком много для правки целиком (${code.length} символов, максимум $maxEdit для этой модели). Выдели нужный фрагмент."
                         return
                     }
+                    // номер строки в ошибке относится ко всему файлу: с выделением он только запутает модель
                     val (msgs, title, busyText) = when (action) {
-                        AiAction.FIX -> Triple(Prompts.fix(lang, code, error), "Исправления ($what)", "Ищу ошибки…")
+                        AiAction.FIX -> Triple(Prompts.fix(lang, code, if (state.hasSel) null else error), "Исправления ($what)", "Ищу ошибки…")
                         AiAction.OPTIMIZE -> Triple(Prompts.optimize(lang, code), "Оптимизация ($what)", "Оптимизирую…")
                         else -> Triple(Prompts.comment(lang, code), "Комментарии ($what)", "Пишу комментарии…")
                     }
                     busy = busyText
-                    AiEngine.chat(ctx, msgs, Prompts.EDIT) { r ->
+                    AiEngine.chat(ctx, msgs, Prompts.EDIT, strict = true) { r ->
                         busy = null
                         finishEdit(r, title, s, e, code, base)
                     }
                 }
                 AiAction.TESTS -> {
                     if (code.isBlank()) { message = "Нечего тестировать: файл пуст."; return }
-                    if (code.length > Prompts.MAX_CODE_CHARS) { message = "Кода слишком много для тестов. Выдели нужный фрагмент."; return }
+                    if (code.length > Prompts.testsMaxChars(nCtx)) { message = "Кода слишком много для тестов на этой модели. Выдели нужный фрагмент."; return }
                     busy = "Пишу тесты…"
-                    AiEngine.chat(ctx, Prompts.tests(lang, code), Prompts.EDIT) { r ->
+                    AiEngine.chat(ctx, Prompts.tests(lang, code), Prompts.EDIT, strict = true) { r ->
                         busy = null
                         // тесты добавляются в конец файла, а не заменяют код
                         finishEdit(r, "Тесты ($what)", base.length, base.length, "", base, prefix = "\n\n")
@@ -152,7 +164,8 @@ class AiActionHost(val state: EditorState) {
             val pos = if (state.hasSel) state.selStart else state.cursor
             val end = if (state.hasSel) state.selEnd else pos
             busy = "Генерирую…"
-            AiEngine.chat(ctx, Prompts.generate(description, state.lang), Prompts.PAGE) { r ->
+            // в непустой файл вставляется фрагмент без обвязки документа
+            AiEngine.chat(ctx, Prompts.generate(description, state.lang, fragment = !empty), Prompts.PAGE) { r ->
                 busy = null
                 if (empty) finishEdit(r, "Новый файл по описанию", 0, base.length, "", base)
                 else finishEdit(r, "Вставка по описанию", pos, end, base.substring(pos, end), base)
@@ -166,14 +179,15 @@ class AiActionHost(val state: EditorState) {
     private fun finishEdit(r: AiResult, title: String, s: Int, e: Int, original: String, base: String, prefix: String = "") {
         if (!r.ok) { message = r.error; return }
         if (r.cancelled && r.text.isBlank()) return
-        val code = AiLogic.extractEdit(r.text)
-        if (code.isBlank()) { message = "Модель не вернула код. Попробуй ещё раз или выдели фрагмент поменьше."; return }
         val orig = base.substring(s.coerceIn(0, base.length), e.coerceIn(0, base.length))
+        val code = AiLogic.extractEdit(r.text, orig)
+        if (code.isBlank()) { message = "Модель не вернула код. Попробуй ещё раз или выдели фрагмент поменьше."; return }
         if (prefix.isEmpty() && code.trim() == orig.trim()) { message = "Изменений не нашлось: код уже выглядит правильным."; return }
         val note = AiLogic.afterCode(r.text).takeIf { it.isNotBlank() }?.take(300)
         val warn = if (r.truncated || r.cancelled || AiLogic.bracketBalance(code) != 0 && AiLogic.bracketBalance(orig) == 0)
             "Ответ мог оборваться или скобки не сошлись. Проверь код перед тем, как принять." else null
-        proposal = Proposal(title, prefix + code, s, e, orig, base, note, warn)
+        val warnText = if (r.truncated && orig.isNotEmpty()) "Ответ оборван: замена может испортить код." else warn
+        proposal = Proposal(title, prefix + code, s, e, orig, base, note, warnText, truncated = r.truncated)
     }
 
     /** Принять: один шаг undo через replaceAll. */
@@ -186,7 +200,21 @@ class AiActionHost(val state: EditorState) {
             if (t != p.base) {
                 // текст менялся, пока шла генерация: ищем прежнее место
                 if (p.original.isNotEmpty()) {
-                    val i = t.indexOf(p.original)
+                    val from = p.start.coerceIn(0, t.length)
+                    val i = if (t.startsWith(p.original, from)) from else {
+                        // ближайшее к прежнему месту вхождение: до него (lastIndexOf) или после (indexOf)
+                        val before = t.lastIndexOf(p.original, from)
+                        val after = t.indexOf(p.original, from)
+                        when {
+                            before < 0 && after < 0 -> -1
+                            before < 0 -> after
+                            after < 0 -> before
+                            from - before < after - from -> before
+                            after - from < from - before -> after
+                            else -> -2
+                        }
+                    }
+                    if (i == -2) { message = "Такой фрагмент встречается в файле в нескольких местах, не понятно, где менять. Запусти действие ещё раз."; proposal = null; return }
                     if (i < 0) { message = "Код изменился, пока ИИ думал. Запусти действие ещё раз."; proposal = null; return }
                     s = i; e = i + p.original.length
                 } else if (p.start != p.base.length) { s = state.cursor; e = s } // вставка у курсора
@@ -210,10 +238,18 @@ class AiActionHost(val state: EditorState) {
 }
 
 object AiActions {
-    private val hosts = WeakHashMap<EditorState, AiActionHost>()
+    // Хост жёстко ссылается на state, поэтому WeakHashMap здесь не очистился бы: удаляем явно через forget().
+    private val hosts = HashMap<EditorState, AiActionHost>()
 
-    /** Хост действий ИИ для файла (создаётся один раз и живёт, пока открыта вкладка). */
+    /** Хост действий ИИ для файла (создаётся один раз и живёт, пока открыта вкладка; закрывая вкладку, вызови [forget]). */
     fun host(state: EditorState): AiActionHost = hosts.getOrPut(state) { AiActionHost(state) }
+
+    /** Вкладка закрыта: убирает хост из реестра (и останавливает его генерацию, если она ещё идёт). */
+    fun forget(state: EditorState) {
+        val h = hosts.remove(state) ?: return
+        try { if (h.busy != null && AiEngine.generating) AiEngine.cancel() } catch (_: Throwable) { }
+        h.proposal = null
+    }
 
     /** Вставка кода в позицию курсора (или вместо выделения) за один шаг undo. Для кнопки чата «Вставить в редактор». */
     fun insertAtCursor(state: EditorState, code: String) {
@@ -258,8 +294,7 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
         }
     )
 
-    if (host.describeOpen) NameDialog(
-        "Опиши, что создать (страница, скрипт, бот)",
+    if (host.describeOpen) DescribeDialog(
         onCancel = { host.describeOpen = false },
         onOk = { host.generate(ctx, it) }
     )
@@ -269,7 +304,8 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
         confirmButton = {
             Row {
                 if (host.explainText.isNotBlank()) TextButton(onClick = { clip.setText(AnnotatedString(host.explainText)) }) { Text("Копировать") }
-                TextButton(onClick = { if (AiEngine.generating) host.stop(); host.explainOpen = false }) { Text(if (AiEngine.generating) "Стоп" else "Закрыть") }
+                // «Стоп» только для своей генерации: чужую (например, из чата) не трогаем
+                TextButton(onClick = { if (host.busy != null) host.stop(); host.explainOpen = false }) { Text(if (host.busy != null) "Стоп" else "Закрыть") }
             }
         },
         title = { Text(host.explainTitle) },
@@ -286,16 +322,16 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
     val busy = host.busy
     val p = host.proposal
     val msg = host.message
-    if (busy != null && !host.explainOpen) {
+    if ((busy != null && !host.explainOpen) || (busy == null && AiEngine.generating)) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF331817)).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("✨ " + (if (AiEngine.statusText.isNotEmpty()) AiEngine.statusText else busy), color = Color(0xFFE3B341), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("✨ " + (if (AiEngine.statusText.isNotEmpty()) AiEngine.statusText else busy ?: "Помощник занят другим запросом…"), color = Color(0xFFE3B341), fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Button(
                     onClick = { host.stop() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.Black)
                 ) { Text("Стоп", fontSize = 12.sp) }
             }
-            val tail = AiEngine.partial.lines().takeLast(4).joinToString("\n")
+            val tail = if (busy != null) AiEngine.partial.lines().takeLast(4).joinToString("\n") else ""
             if (tail.isNotBlank()) Text(tail, color = Color(0xFFA87F81), fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 4, modifier = Modifier.padding(top = 4.dp))
         }
     } else if (p != null) {
@@ -310,7 +346,14 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                if (p.truncated && p.original.isNotEmpty()) {
+                    // оборванный ответ заменил бы код половиной: только явное подтверждение
+                    OutlinedButton(onClick = { clip.setText(AnnotatedString(p.text)) }) { Text("Копировать", fontSize = 12.sp) }
+                    Button(
+                        onClick = { host.accept() }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.Black)
+                    ) { Text("Принять всё равно", fontSize = 12.sp) }
+                } else Button(
                     onClick = { host.accept() }, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4ADE80), contentColor = Color.Black)
                 ) { Text("Принять") }
@@ -325,6 +368,31 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
             Text(msg, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
             if (msg.contains("скачана") || msg.contains("выключен") || msg.contains("библиотека")) TextButton(onClick = { host.message = null; onOpenChat() }) { Text("Вкладка ИИ", fontSize = 12.sp) }
             TextButton(onClick = { host.message = null }) { Text("✕", color = Color(0xFFA87F81)) }
+        }
+    }
+}
+
+/** Многострочный ввод описания для «Сгенерировать» (встроенная клавиатура, как в чате). Developer: @yfeeeee */
+@Composable
+private fun DescribeDialog(onOk: (String) -> Unit, onCancel: () -> Unit) {
+    val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
+    val input = remember { EditorState(File(ctx.applicationContext.cacheDir, "ai_describe.txt"), "", autoTag = false).also { it.autoFix = false } }
+    val fxc = rememberTypingFxController()
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth().background(Color(0xFF240B0B)).padding(8.dp)) {
+            Text("Опиши, что создать (страница, скрипт, бот)", color = Color.White, modifier = Modifier.padding(8.dp))
+            TypingFxBox(fxc, Modifier.fillMaxWidth().height(130.dp), shake = false) {
+                CodeEditor(input, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fxc.fx else null)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onCancel) { Text("Отмена", color = Color(0xFFEF4444)) }
+                TextButton(onClick = { val t = input.text.trim(); if (t.isNotEmpty()) onOk(t) }) { Text("Создать", color = Color(0xFF4ADE80)) }
+            }
+            DevKeyboard(
+                onText = { t -> fxc.track(input, fxc.kindOf(t)) { input.insert(t) } },
+                onCmd = { c -> aiInputCmd(input, c, fxc) { clip.getText()?.text } }
+            )
         }
     }
 }

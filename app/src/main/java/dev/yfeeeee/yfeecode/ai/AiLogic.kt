@@ -56,10 +56,32 @@ object AiLogic {
         parse(src).firstOrNull { it is Segment.Code && it.code.isNotBlank() }?.let { (it as Segment.Code).code }
 
     /** Для задач «правки»: код из первого блока; если ограждений нет, сам ответ без лишних пробелов. */
-    fun extractEdit(src: String): String {
+    fun extractEdit(src: String, original: String = ""): String {
         val c = firstCode(src)
-        if (c != null) return c.trimEnd('\n')
-        return stripFences(src).trim('\n')
+        val raw = if (c != null) c.trimEnd('\n') else stripFences(src).trim('\n')
+        return restoreShape(raw, original)
+    }
+
+    private fun indentOf(line: String): Int = line.length - line.trimStart(' ', '\t').length
+
+    /**
+     * Возвращает результату «форму» оригинала: общий отступ (если оригинал начинался с отступа, а модель его срезала)
+     * и завершающий перевод строки.
+     */
+    fun restoreShape(result: String, original: String): String {
+        if (original.isBlank() || result.isBlank()) return result
+        var r = result
+        val oLines = original.split('\n').filter { it.isNotBlank() }
+        val rLines = r.split('\n').filter { it.isNotBlank() }
+        val firstIndent = indentOf(oLines.first())
+        val oCommon = oLines.minOf { indentOf(it) }
+        val rCommon = rLines.minOf { indentOf(it) }
+        if (firstIndent > 0 && oCommon > rCommon && indentOf(rLines.first()) < firstIndent) {
+            val unit = oLines.first().substring(0, firstIndent).take(oCommon - rCommon)
+            r = r.split('\n').joinToString("\n") { if (it.isBlank()) it else unit + it }
+        }
+        if (original.endsWith("\n") && !r.endsWith("\n")) r += "\n"
+        return r
     }
 
     /** Убирает строки-ограждения ``` (на случай если модель оставила их без блока). */
@@ -76,6 +98,12 @@ object AiLogic {
 
     /** Оценка числа токенов по символам: примерно 3 символа на токен для кода и кириллицы. */
     fun estimateTokens(s: String): Int = (s.length + 2) / 3 + 4
+
+    /** Оценка токенов всего запроса (с небольшой надбавкой на разметку каждого сообщения). */
+    fun promptTokens(messages: List<Pair<String, String>>): Int = messages.sumOf { estimateTokens(it.second) + 4 }
+
+    /** Влезает ли запрос целиком в [budgetTokens] (для задач правок, где резать код нельзя). */
+    fun fits(messages: List<Pair<String, String>>, budgetTokens: Int): Boolean = promptTokens(messages) <= budgetTokens
 
     /**
      * Подрезка истории под бюджет токенов. Первое сообщение system и последнее сообщение сохраняются всегда;
@@ -138,11 +166,14 @@ object AiLogic {
     }
 
     /** Чистка результата FIM: обрезает по стоп-токенам, убирает ограждения. */
-    fun cleanFim(out: String, stops: List<String> = Prompts.FIM_STOPS): String {
+    fun cleanFim(out: String, stops: List<String> = Prompts.FIM_STOPS, suffix: String = ""): String {
         var s = out
         for (st in stops) { val i = s.indexOf(st); if (i >= 0) s = s.substring(0, i) }
         if (s.contains("```")) s = stripFences(s)
-        return s.trimEnd()
+        // срезаем только пробелы и табы: перевод строки в конце вставки нужен, если дальше идёт текст
+        s = s.trimEnd(' ', '\t')
+        if (suffix.startsWith("\n") || suffix.startsWith("\r\n")) s = s.trimEnd(' ', '\t', '\n', '\r')
+        return s
     }
 
     /** Похожа ли ошибка ядра на переполнение контекста. */

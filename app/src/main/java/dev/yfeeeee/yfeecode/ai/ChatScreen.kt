@@ -38,6 +38,7 @@ import dev.yfeeeee.yfeecode.EditorState
 import dev.yfeeeee.yfeecode.FxKind
 import dev.yfeeeee.yfeecode.Lang
 import dev.yfeeeee.yfeecode.TypingFxBox
+import dev.yfeeeee.yfeecode.TypingFxController
 import dev.yfeeeee.yfeecode.TypingFxPrefs
 import dev.yfeeeee.yfeecode.rememberTypingFxController
 import kotlinx.coroutines.delay
@@ -81,9 +82,8 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
         }
     }
 
-    fun send(text: String) {
+    fun send(text: String): Boolean =
         AiChat.send(ctx, text, file?.file?.name, file?.lang ?: Lang.TEXT, file?.text)
-    }
     fun quick(kind: String) {
         when (kind) {
             "explain", "fix" -> {
@@ -116,7 +116,8 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
             }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(msgs) { i, m ->
-                    val live = AiEngine.generating && i == msgs.lastIndex && m.role == "assistant"
+                    // живой пузырь только у ответа чата: генерация из редактора его не подменяет
+                    val live = AiEngine.generating && m === AiChat.pendingReply
                     MessageBubble(
                         m, if (live) AiEngine.partial else m.text, live,
                         onCopy = { clip.setText(AnnotatedString(it)); note = "Скопировано" },
@@ -144,29 +145,44 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
                 Button(onClick = { AiEngine.cancel() }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text("Стоп") }
             } else {
                 Button(
-                    onClick = { val t = input.text; if (t.isNotBlank()) { send(t); input.replaceAll("") } },
+                    onClick = { val t = input.text; if (t.isNotBlank() && send(t)) input.replaceAll("") }, // отклонено: текст остаётся
                     colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)
                 ) { Text("Отправить") }
             }
         }
         if (showKb) DevKeyboard(
             onText = { t -> fxc.track(input, fxc.kindOf(t)) { input.insert(t) } },
-            onCmd = { c ->
-                when (c) {
-                    Cmd.BACK -> fxc.track(input, FxKind.BACK) { input.backspace() }
-                    Cmd.ENTER -> fxc.track(input, FxKind.ENTER) { input.enter() }
-                    Cmd.TAB -> fxc.track(input, FxKind.KEY) { input.tab() }
-                    Cmd.LEFT -> input.left()
-                    Cmd.RIGHT -> input.right()
-                    Cmd.UP -> input.up()
-                    Cmd.DOWN -> input.down()
-                    Cmd.HOME -> input.home()
-                    Cmd.END -> input.end()
-                    Cmd.PASTE -> clip.getText()?.text?.let { input.insert(it) }
-                    else -> {}
-                }
-            }
+            onCmd = { c -> aiInputCmd(input, c, fxc) { clip.getText()?.text } }
         )
+    }
+}
+
+/** Команды экранной клавиатуры для полей ввода ИИ (чат и описание). Developer: @yfeeeee */
+internal fun aiInputCmd(input: EditorState, c: Cmd, fxc: TypingFxController, pasted: () -> String?) {
+    when (c) {
+        Cmd.BACK -> fxc.track(input, FxKind.BACK) { input.backspace() }
+        Cmd.ENTER -> fxc.track(input, FxKind.ENTER) { input.enter() }
+        Cmd.TAB -> fxc.track(input, FxKind.KEY) { input.tab() }
+        Cmd.LEFT -> input.left()
+        Cmd.RIGHT -> input.right()
+        Cmd.UP -> input.up()
+        Cmd.DOWN -> input.down()
+        Cmd.HOME -> input.home()
+        Cmd.END -> input.end()
+        Cmd.PASTE -> pasted()?.let { input.insert(it) }
+        Cmd.DELWORD -> {
+            // удалить слово слева от курсора: пробелы, затем слово (или знаки препинания)
+            val t = input.text
+            val end = input.cursor.coerceIn(0, t.length)
+            var i = end
+            while (i > 0 && t[i - 1].isWhitespace()) i--
+            if (i > 0) {
+                val wordy = t[i - 1].isLetterOrDigit() || t[i - 1] == '_'
+                while (i > 0 && !t[i - 1].isWhitespace() && (t[i - 1].isLetterOrDigit() || t[i - 1] == '_') == wordy) i--
+            }
+            val n = end - i
+            if (n > 0) fxc.track(input, FxKind.BACK) { repeat(n) { input.backspace() } }
+        }
     }
 }
 
@@ -188,18 +204,26 @@ private fun ModelStatusCard() {
     val model = remember(AiPrefs.modelId) { AiPrefs.selected(ctx) }
     val busy = st is ModelManager.State.Queued || st is ModelManager.State.WaitingWifi || st is ModelManager.State.Downloading
     val ready = st is ModelManager.State.Ready
-    if (ready && AiPrefs.enabled && LlamaBridge.available) {
+    // availabilityChecked не Compose-состояние: до прогрева библиотеки опрашиваем его сами
+    var checked by remember { mutableStateOf(LlamaBridge.availabilityChecked) }
+    LaunchedEffect(checked) { while (!checked) { delay(300); checked = LlamaBridge.availabilityChecked } }
+    if (ready && AiPrefs.enabled && checked && LlamaBridge.available) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 (if (AiEngine.modelLoaded) "● модель в памяти" else "● модель готова") + " · " + model.title,
                 color = Green, fontSize = 11.sp, modifier = Modifier.weight(1f)
             )
+            TextButton(
+                onClick = { AiEngine.unload(); ModelManager.delete(ctx) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Удалить модель", color = Accent, fontSize = 11.sp) }
         }
         if (warn != null) Text("⚠ $warn", color = Color(0xFFE3B341), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp))
         return
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).background(BgCard, RoundedCornerShape(10.dp)).padding(10.dp)) {
         when {
+            !checked -> Text("Проверяю, доступен ли ИИ на этом устройстве…", color = Muted, fontSize = 13.sp)
             !LlamaBridge.available -> Text(
                 "Нативная библиотека ИИ не загрузилась (нужен 64-битный ARM). Редактор и остальные вкладки работают как обычно.",
                 color = Color(0xFFF87171), fontSize = 13.sp
@@ -226,7 +250,14 @@ private fun ModelStatusCard() {
                     Switch(checked = AiPrefs.wifiOnly, onCheckedChange = { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) })
                 }
                 if (busy) {
-                    TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена", color = Accent) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена", color = Accent) }
+                        // DownloadManager не меняет тип сети на лету: перезапуск с новым «Только Wi-Fi»
+                        if (ModelManager.wifiChangeNeedsRestart(ctx)) TextButton(onClick = {
+                            ModelManager.cancel(ctx)
+                            ModelManager.startDownload(ctx, model, AiPrefs.wifiOnly)
+                        }) { Text("Перезапустить загрузку", color = Green) }
+                    }
                 } else if (st !is ModelManager.State.Verifying) {
                     Button(
                         onClick = { ModelManager.startDownload(ctx, model, AiPrefs.wifiOnly) },

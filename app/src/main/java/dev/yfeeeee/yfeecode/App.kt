@@ -141,7 +141,7 @@ fun App(
                     onGone = { gone ->
                         val prefix = gone.absolutePath
                         val dead = open.filter { it.file.absolutePath == prefix || it.file.absolutePath.startsWith(prefix + File.separator) }
-                        dead.forEach { it.markSaved() }
+                        dead.forEach { it.markSaved(); AiActions.forget(it) }
                         open.removeAll(dead.toSet())
                         clampActive()
                     }) { f, line ->
@@ -155,6 +155,7 @@ fun App(
                     onClose = { i ->
                         val e = open[i]
                         if (e.dirty) store.write(e.file, e.text)
+                        AiActions.forget(e) // ИИ: убрать хост закрытой вкладки (иначе утечка)
                         open.removeAt(i); clampActive()
                     },
                     goTerminal = { tab = 2 },
@@ -242,7 +243,7 @@ fun App(
             listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory, "ИИ" to Icons.Default.AutoAwesome)
                 .forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(icon, label) }, label = { Text(label) })
+                        icon = { Icon(icon, label) }, label = { Text(label, maxLines = 1, softWrap = false, fontSize = 11.sp) })
                 }
         }
     }
