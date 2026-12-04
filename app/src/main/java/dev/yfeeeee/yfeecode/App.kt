@@ -33,7 +33,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.chaquo.python.Python
 import dev.yfeeeee.yfeecode.ai.AiActions
 import dev.yfeeeee.yfeecode.ai.AiEditorUi
+import dev.yfeeeee.yfeecode.ai.AiPrefs
 import dev.yfeeeee.yfeecode.ai.ChatScreen
+import dev.yfeeeee.yfeecode.ai.ModelManager
+import dev.yfeeeee.yfeecode.ai.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -192,6 +195,26 @@ fun App(
                     SettingSwitch("Автопробелы вокруг = + - ,", Settings.autoSpace) { Settings.autoSpace = it }
                     SettingSwitch("Эффекты набора", TypingFxPrefs.enabled) { TypingFxPrefs.enabled = it; TypingFxPrefs.save(ctx) }
                     SettingSwitch("Звуки набора", TypingFxPrefs.sfx) { TypingFxPrefs.sfx = it; TypingFxPrefs.save(ctx) }
+                    LaunchedEffect(Unit) { while (true) { delay(1000); ModelManager.poll(ctx) } }
+                    Text("ИИ-помощник", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
+                    SettingSwitch("ИИ-помощник", AiPrefs.enabled) { AiPrefs.enabled = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Скачивать модель автоматически", AiPrefs.autoDownload) { AiPrefs.autoDownload = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Только по Wi-Fi", AiPrefs.wifiOnly) { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) }
+                    val aiState = ModelManager.state
+                    val aiBusy = aiState is ModelManager.State.Queued || aiState is ModelManager.State.WaitingWifi ||
+                        aiState is ModelManager.State.Downloading || aiState is ModelManager.State.Verifying
+                    Text(aiState.label(), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                        color = if (aiState is ModelManager.State.Failed) Color(0xFFEF4444) else Color.Unspecified)
+                    if (aiState is ModelManager.State.Downloading) LinearProgressIndicator(progress = { aiState.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    Row {
+                        if (aiState is ModelManager.State.NotDownloaded || aiState is ModelManager.State.Failed)
+                            TextButton(onClick = { ModelManager.startDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Скачать") }
+                        if (aiBusy && aiState !is ModelManager.State.Verifying)
+                            TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена") }
+                        if (aiState is ModelManager.State.Ready)
+                            TextButton(onClick = { ModelManager.delete(ctx) }) { Text("Удалить модель") }
+                    }
+                    Text("Qwen2.5-Coder (Apache-2.0), llama.cpp (MIT)", color = Color(0xFFA87F81), fontSize = 11.sp)
                     SettingSwitch("Автопроверка обновлений", Settings.autoUpdate) { Settings.autoUpdate = it }
                     Text("Версия: ${Updater.currentLabel}", color = Color(0xFFA87F81), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     if (Updater.status.isNotEmpty()) Text(Updater.status, color = Color(0xFFEF4444), fontSize = 12.sp)

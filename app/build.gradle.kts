@@ -15,6 +15,8 @@ val llamaStaticArm = (project.findProperty("yfeeLlamaStaticArm") as String?) == 
 android {
     namespace = "dev.yfeeeee.yfeecode"
     compileSdk = 34
+    // Pinned to what ubuntu-latest has preinstalled (AGP 8.5 default is r26); used only when native code is built. Developer: @yfeeeee
+    if (llamaCppReady) ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "dev.yfeeeee.yfeecode"
@@ -55,6 +57,7 @@ android {
         externalNativeBuild {
             cmake {
                 path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
             }
         }
     }
