@@ -29,6 +29,9 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, true)
         Settings.load(this)
         TypingFxPrefs.load(this)
+        dev.yfeeeee.yfeecode.ai.AiPrefs.load(this)
+        dev.yfeeeee.yfeecode.ai.ModelManager.init(this)
+        dev.yfeeeee.yfeecode.ai.ModelManager.autoDownloadIfNeeded(this)
         val store = FileStore(this)
         val term = TerminalState(this, store)
         setContent {
