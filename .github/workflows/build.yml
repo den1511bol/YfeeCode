@@ -66,10 +66,105 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/yfeecode.jks"
           echo "YFEECODE_KEYSTORE=$RUNNER_TEMP/yfeecode.jks" >> "$GITHUB_ENV"
 
+      # llama.cpp is not stored in the repo: clone the pinned commit (LLAMA_COMMIT) for the native AI library
+      - name: Fetch llama.cpp
+        run: |
+          set -e
+          sha=$(tr -d '[:space:]' < app/src/main/cpp/LLAMA_COMMIT)
+          dir=app/src/main/cpp/llama.cpp
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          cd "$dir"
+          git init -q
+          git remote add origin https://github.com/ggml-org/llama.cpp
+          ok=0
+          for i in 1 2 3; do
+            if git fetch --depth 1 origin "$sha"; then ok=1; break; fi
+            echo "fetch failed (attempt $i), retrying"
+            sleep $((i * 5))
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::Could not fetch llama.cpp commit $sha"
+            exit 1
+          fi
+          git checkout -q FETCH_HEAD
+          git log -1
+
+      # app/build.gradle.kts pins ndkVersion 27.2.12479018 (NDK r27c) and CMake 3.22.1. r27 is needed for 16 KB aligned
+      # libc++_shared.so and for the newer CPU variants of ggml; AGP 8.5.2 takes it through ndkVersion.
+      # They may be preinstalled on ubuntu-latest; this step installs them if not.
+      - name: Prepare NDK and CMake
+        run: |
+          set -e
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ndk=27.2.12479018
+          cm=3.22.1
+          ls "$sdk/ndk" "$sdk/cmake" || true
+          if [ ! -d "$sdk/ndk/$ndk" ] || [ ! -d "$sdk/cmake/$cm" ]; then
+            echo "Installing missing NDK/CMake"
+            sm="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            [ -x "$sm" ] || sm=sdkmanager
+            yes | "$sm" --licenses > /dev/null || true
+            "$sm" --install "cmake;$cm" "ndk;$ndk"
+          fi
+          test -d "$sdk/ndk/$ndk" && test -d "$sdk/cmake/$cm"
+          echo "ANDROID_NDK_PINNED=$sdk/ndk/$ndk" >> "$GITHUB_ENV"
+
       - name: Build debug APK
         env:
           YFEECODE_KEYSTORE_PASSWORD: ${{ secrets.YFEECODE_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Check APK native libraries
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          libs=$(unzip -l "$apk" | grep 'lib/arm64-v8a/' || true)
+          echo "$libs"
+          missing=""
+          # static mode (yfeeLlamaStaticArm=true) links llama/ggml into libyfeellm.so: no separate libs
+          if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+            req="libyfeellm.so libc++_shared.so"
+          else
+            req="libyfeellm.so libllama.so libggml.so libggml-base.so libc++_shared.so"
+          fi
+          for l in $req; do
+            echo "$libs" | grep -q "/$l\$" || missing="$missing $l"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing in the APK (lib/arm64-v8a):$missing. The native AI library was not built or not packaged"
+            exit 1
+          fi
+          # Runtime-selected CPU backends (default mode) need libggml-cpu-*.so; only the static mode may go without them
+          if ! echo "$libs" | grep -q 'libggml-cpu'; then
+            if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+              echo "static ARM mode: libggml-cpu-*.so is not required"
+            else
+              echo "::error::No libggml-cpu-*.so in the APK: the CPU backend would be missing at run time (the AI would not start). Build with -PyfeeLlamaStaticArm=true or fix the packaging"
+              exit 1
+            fi
+          fi
+          # 16 KB page alignment of every native library (Android 15+ requirement). Not critical (the AI is optional): warn only.
+          readelf="$(ls "${ANDROID_NDK_PINNED:-/nonexistent}"/toolchains/llvm/prebuilt/*/bin/llvm-readelf 2>/dev/null | head -1)"
+          [ -n "$readelf" ] || readelf="$(command -v llvm-readelf || command -v readelf || true)"
+          if [ -z "$readelf" ]; then
+            echo "::warning::readelf not found, skipping the 16 KB alignment check"
+          else
+            tmp=$(mktemp -d)
+            unzip -q -o "$apk" 'lib/arm64-v8a/*.so' -d "$tmp"
+            bad=""
+            for f in "$tmp"/lib/arm64-v8a/*.so; do
+              al=$("$readelf" -lW "$f" | awk '$1=="LOAD"{print $NF}' | sort -u)
+              for a in $al; do
+                # LOAD alignment must be a multiple of 0x4000
+                if [ $(( a % 16384 )) -ne 0 ]; then bad="$bad $(basename "$f")($a)"; break; fi
+              done
+            done
+            if [ -n "$bad" ]; then
+              echo "::warning::Native libraries without 16 KB alignment (Align must be 0x4000):$bad"
+            else
+              echo "All lib/arm64-v8a/*.so are 16 KB aligned"
+            fi
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -84,7 +179,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest /tmp/YfeeCode.apk --title "YfeeCode (latest build)" \
-            --notes "Debug APK, developer @yfeeeee. Commit: ${{ github.sha }}"
+            --notes "Debug APK, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git checkout --orphan apk
@@ -93,3 +188,16 @@ jobs:
           git add YfeeCode.apk
           git commit -m "APK for ${{ github.sha }}"
           git push -f origin apk
+
+      # Branch builds (manual run) go to a separate prerelease; release "latest" and branch "apk" stay untouched,
+      # and Updater.kt looks only at the tag "latest", so a preview never updates installed apps.
+      - name: Publish preview (branch builds)
+        if: github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode-preview.apk
+          gh release delete preview --yes --cleanup-tag || true
+          gh release create preview /tmp/YfeeCode-preview.apk --prerelease --title "YfeeCode (preview: $BRANCH)" \
+            --notes "Debug APK ветки $BRANCH, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"
