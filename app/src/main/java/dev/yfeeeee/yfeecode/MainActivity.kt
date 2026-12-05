@@ -29,6 +29,13 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, true)
         Settings.load(this)
         TypingFxPrefs.load(this)
+        // AI model: init loads AiPrefs (cheap, once); DownloadManager/disk work goes off the main thread,
+        // and autoDownloadIfNeeded runs once per process (guarded inside), so rotation does not restart it.
+        val appCtx = applicationContext
+        dev.yfeeeee.yfeecode.ai.ModelManager.init(appCtx)
+        Thread({
+            try { dev.yfeeeee.yfeecode.ai.ModelManager.autoDownloadIfNeeded(appCtx) } catch (_: Exception) { }
+        }, "ai-model-auto").apply { isDaemon = true; start() }
         val store = FileStore(this)
         val term = TerminalState(this, store)
         setContent {

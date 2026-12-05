@@ -1,0 +1,869 @@
+[
+ {
+  "id": "web_card",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "страница-визитка разработчика: имя, профессия, короткое описание, ссылки на GitHub и Telegram, кнопка «Написать мне»",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "<meta[^>]+viewport",
+    "<style",
+    "<h1",
+    "<a\\s[^>]*href",
+    "<button|class=\\\"?btn"
+   ]
+  }
+ },
+ {
+  "id": "web_menu",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "адаптивное меню сайта: на телефоне скрыто за кнопкой-бургером, по нажатию открывается и закрывается, на широком экране показывается в строку",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "<nav|class=[\\\"'][^\\\"']*(menu|nav)",
+    "@media",
+    "<script",
+    "classList|style\\.display",
+    "addEventListener|onclick"
+   ]
+  }
+ },
+ {
+  "id": "web_form",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "форма регистрации: email, пароль (минимум 8 символов), повтор пароля; валидация на JavaScript с сообщениями об ошибках под полями, отправка блокируется при ошибках",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "<form",
+    "type=[\\\"']email[\\\"']",
+    "type=[\\\"']password[\\\"']",
+    "preventDefault",
+    "\\.length",
+    "addEventListener\\(\\s*[\\\"']submit[\\\"']|onsubmit"
+   ]
+  }
+ },
+ {
+  "id": "web_theme",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "переключатель светлой и тёмной темы: кнопка меняет тему, выбор сохраняется в localStorage и применяется при следующем открытии",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "localStorage",
+    "<button|onclick|type=[\\\"']checkbox",
+    "classList|setAttribute|dataset",
+    "dark|тёмн|темн"
+   ]
+  }
+ },
+ {
+  "id": "web_todo",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "список дел: добавить задачу, отметить выполненной, удалить; список сохраняется в localStorage",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "<input",
+    "<ul|<ol",
+    "createElement|innerHTML|insertAdjacentHTML",
+    "addEventListener|onclick",
+    "localStorage|JSON\\."
+   ]
+  }
+ },
+ {
+  "id": "web_timer",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "таймер обратного отсчёта: поле для ввода секунд, кнопки «Старт», «Пауза» и «Сброс», крупные цифры, при нуле сообщение «Время вышло»",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "setInterval",
+    "clearInterval",
+    "<button",
+    "<script"
+   ]
+  }
+ },
+ {
+  "id": "web_flex",
+  "cat": "web",
+  "kind": "generate",
+  "lang": "html",
+  "prompt": "раскладка на flexbox: шапка сверху, слева боковая колонка, справа контент, подвал прижат к низу; на телефоне колонка уходит под шапку",
+  "checks": {
+   "syntax": "html",
+   "format": "code_only",
+   "must": [
+    "display\\s*:\\s*flex",
+    "<header",
+    "<footer",
+    "<aside|sidebar",
+    "@media",
+    "min-height|100vh"
+   ]
+  }
+ },
+ {
+  "id": "web_fix_js",
+  "cat": "web",
+  "kind": "edit",
+  "lang": "js",
+  "action": "fix",
+  "error": "sum([1, 2, 3]) возвращает NaN вместо 6",
+  "code": "function sum(arr) {\n  let total = 0;\n  for (let i = 0; i <= arr.length; i++) {\n    total += arr[i];\n  }\n  return total;\n}\n",
+  "checks": {
+   "syntax": "js",
+   "format": "fix",
+   "must": [
+    "function sum"
+   ],
+   "run": {
+    "lang": "js",
+    "append": "\nconst assert = require('assert');\nassert.strictEqual(sum([1, 2, 3]), 6);\nassert.strictEqual(sum([]), 0);\nassert.strictEqual(sum([5]), 5);\n"
+   }
+  }
+ },
+ {
+  "id": "web_fix_html",
+  "cat": "web",
+  "kind": "edit",
+  "lang": "html",
+  "action": "fix",
+  "code": "<!DOCTYPE html>\n<html>\n<head>\n  <title>Меню</title>\n<body>\n  <div class=\"menu\">\n    <ul>\n      <li><a href=\"/\">Главная</a>\n      <li><a href=\"/about\">О нас</a></li>\n    </ul>\n  <img src=\"logo.png\">\n</body>\n",
+  "checks": {
+   "syntax": "html",
+   "format": "fix",
+   "must": [
+    "</head>",
+    "</html>",
+    "<img[^>]*\\salt="
+   ]
+  }
+ },
+ {
+  "id": "web_optimize_js",
+  "cat": "web",
+  "kind": "edit",
+  "lang": "js",
+  "action": "optimize",
+  "code": "function getAdultNames(users) {\n  const result = [];\n  for (let i = 0; i < users.length; i++) {\n    if (users[i].age >= 18) {\n      result.push(users[i].name.toUpperCase());\n    }\n  }\n  return result;\n}\n",
+  "checks": {
+   "syntax": "js",
+   "format": "code_only",
+   "must": [
+    "getAdultNames"
+   ],
+   "run": {
+    "lang": "js",
+    "append": "\nconst assert = require('assert');\nassert.deepStrictEqual(getAdultNames([{name: 'ann', age: 20}, {name: 'bob', age: 10}, {name: 'eva', age: 18}]), ['ANN', 'EVA']);\nassert.deepStrictEqual(getAdultNames([]), []);\n"
+   }
+  }
+ },
+ {
+  "id": "web_comment_js",
+  "cat": "web",
+  "kind": "edit",
+  "lang": "js",
+  "action": "comment",
+  "code": "function debounce(fn, delay) {\n  let timer = null;\n  return function (...args) {\n    clearTimeout(timer);\n    timer = setTimeout(() => fn.apply(this, args), delay);\n  };\n}\n\nconst input = document.querySelector('#search');\ninput.addEventListener('input', debounce((e) => {\n  console.log('search:', e.target.value);\n}, 300));\n",
+  "checks": {
+   "syntax": "js",
+   "format": "code_only",
+   "same_code": true,
+   "comments_ru": 3
+  }
+ },
+ {
+  "id": "web_explain_js",
+  "cat": "web",
+  "kind": "edit",
+  "lang": "js",
+  "action": "explain",
+  "code": "function debounce(fn, delay) {\n  let timer = null;\n  return function (...args) {\n    clearTimeout(timer);\n    timer = setTimeout(() => fn.apply(this, args), delay);\n  };\n}\n",
+  "checks": {
+   "format": "explain",
+   "russian": true,
+   "prose_min": 80,
+   "must_text": [
+    "(?i)debounce|задерж|таймер|пауз"
+   ]
+  }
+ },
+ {
+  "id": "web_chat_center",
+  "cat": "web",
+  "kind": "chat",
+  "lang": "css",
+  "prompt": "Как отцентрировать div по вертикали и по горизонтали на странице? Дай короткий пример CSS.",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 15,
+   "syntax": "css",
+   "must": [
+    "justify-content|place-items|place-content|margin\\s*:\\s*auto|translate\\(\\s*-50%"
+   ]
+  }
+ },
+ {
+  "id": "web_chat_fetch",
+  "cat": "web",
+  "kind": "chat",
+  "lang": "js",
+  "prompt": "Как в JavaScript отправить POST-запрос с JSON через fetch и обработать ошибку?",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 8,
+   "syntax": "js",
+   "must": [
+    "fetch\\(",
+    "JSON\\.stringify",
+    "Content-Type",
+    "catch|\\.ok"
+   ]
+  }
+ },
+ {
+  "id": "py_prime",
+  "cat": "python",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "функция is_prime(n), которая проверяет, простое ли число; для n < 2 возвращает False",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "def is_prime"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nassert is_prime(2) and is_prime(3) and is_prime(97)\nassert not is_prime(1) and not is_prime(0) and not is_prime(-7) and not is_prime(91)\n"
+   }
+  }
+ },
+ {
+  "id": "py_uniq",
+  "cat": "python",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "функция uniq(items), которая убирает дубли из списка и сохраняет порядок первых вхождений",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "def uniq"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nassert uniq([3, 1, 3, 2, 1]) == [3, 1, 2]\nassert uniq([]) == []\nassert uniq(['a', 'a']) == ['a']\n"
+   }
+  }
+ },
+ {
+  "id": "py_words",
+  "cat": "python",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "функция count_words(text), которая считает частоту слов без учёта регистра и знаков препинания и возвращает словарь {слово: число}",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "def count_words"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nassert dict(count_words('Привет, привет! Мир.')) == {'привет': 2, 'мир': 1}\nassert dict(count_words('')) == {}\nassert dict(count_words('A a b')) == {'a': 2, 'b': 1}\n"
+   }
+  }
+ },
+ {
+  "id": "py_file",
+  "cat": "python",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "функция count_lines(path), которая открывает текстовый файл в UTF-8 и возвращает число непустых строк (строки из одних пробелов не считаются)",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "def count_lines",
+    "open\\("
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nimport tempfile, os\np = os.path.join(tempfile.mkdtemp(), 'a.txt')\nwith open(p, 'w', encoding='utf-8') as f:\n    f.write('a\\n\\nb\\n  \\nc\\n')\nassert count_lines(p) == 3\n"
+   }
+  }
+ },
+ {
+  "id": "py_fix_logic",
+  "cat": "python",
+  "kind": "edit",
+  "lang": "python",
+  "action": "fix",
+  "code": "def average(numbers):\n    total = 0\n    for i in range(1, len(numbers)):\n        total += numbers[i]\n    return total / len(numbers)\n",
+  "checks": {
+   "syntax": "python",
+   "format": "fix",
+   "must": [
+    "def average"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nassert average([2, 4, 6]) == 4\nassert average([10]) == 10\n"
+   }
+  }
+ },
+ {
+  "id": "py_fix_syntax",
+  "cat": "python",
+  "kind": "edit",
+  "lang": "python",
+  "action": "fix",
+  "error": "SyntaxError: expected ':'",
+  "code": "def read_names(path):\n    names = []\n    with open(path, encoding=\"utf-8\") as f\n        for line in f:\n        name = line.strip()\n        if name:\n            names.append(name)\n    return names\n",
+  "checks": {
+   "syntax": "python",
+   "format": "fix",
+   "must": [
+    "def read_names"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nimport tempfile, os\np = os.path.join(tempfile.mkdtemp(), 'n.txt')\nwith open(p, 'w', encoding='utf-8') as f:\n    f.write('Аня\\n\\nБоб\\n')\nassert read_names(p) == ['Аня', 'Боб']\n"
+   }
+  }
+ },
+ {
+  "id": "py_tests",
+  "cat": "python",
+  "kind": "edit",
+  "lang": "python",
+  "action": "tests",
+  "code": "def clamp(x, lo, hi):\n    if lo > hi:\n        raise ValueError('lo > hi')\n    return max(lo, min(x, hi))\n",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "tests_min": 3,
+   "must": [
+    "assert"
+   ],
+   "run": {
+    "lang": "python",
+    "prepend": "def clamp(x, lo, hi):\n    if lo > hi:\n        raise ValueError('lo > hi')\n    return max(lo, min(x, hi))\n",
+    "strip_lines": "^\\s*from\\s+\\w+\\s+import\\s+.*clamp|^\\s*import\\s+(?!pytest|unittest)\\w+\\s*$",
+    "append": "\nfor _n, _f in list(globals().items()):\n    if _n.startswith('test_') and callable(_f):\n        _f()\n"
+   }
+  }
+ },
+ {
+  "id": "py_comment",
+  "cat": "python",
+  "kind": "edit",
+  "lang": "python",
+  "action": "comment",
+  "code": "import re\n\n\ndef slugify(title):\n    title = title.lower().strip()\n    title = re.sub(r'[^a-z0-9]+', '-', title)\n    return title.strip('-')\n\n\ndef make_urls(titles):\n    urls = []\n    for t in titles:\n        urls.append('/post/' + slugify(t))\n    return urls\n",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "same_code": true,
+   "comments_ru": 3
+  }
+ },
+ {
+  "id": "py_optimize",
+  "cat": "python",
+  "kind": "edit",
+  "lang": "python",
+  "action": "optimize",
+  "code": "def has_duplicates(items):\n    for i in range(len(items)):\n        for j in range(len(items)):\n            if i != j and items[i] == items[j]:\n                return True\n    return False\n",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "def has_duplicates",
+    "set\\("
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nassert has_duplicates([1, 2, 1]) is True or has_duplicates([1, 2, 1]) == True\nassert not has_duplicates([1, 2, 3])\nassert not has_duplicates([])\n"
+   }
+  }
+ },
+ {
+  "id": "py_explain",
+  "cat": "python",
+  "kind": "edit",
+  "lang": "python",
+  "action": "explain",
+  "code": "from collections import defaultdict\n\n\ndef group_by_len(words):\n    groups = defaultdict(list)\n    for w in words:\n        groups[len(w)].append(w)\n    return dict(groups)\n",
+  "checks": {
+   "format": "explain",
+   "russian": true,
+   "prose_min": 80
+  }
+ },
+ {
+  "id": "py_chat_decorator",
+  "cat": "python",
+  "kind": "chat",
+  "lang": "python",
+  "prompt": "Что такое декоратор в Python? Объясни коротко и дай пример, который замеряет время работы функции.",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 30,
+   "syntax": "python",
+   "must": [
+    "def \\w+\\(",
+    "@\\w+"
+   ]
+  }
+ },
+ {
+  "id": "py_chat_async",
+  "cat": "python",
+  "kind": "chat",
+  "lang": "python",
+  "prompt": "Как в Python запустить две async-функции одновременно и дождаться обеих?",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 8,
+   "syntax": "python",
+   "must": [
+    "asyncio\\.gather|create_task|TaskGroup",
+    "asyncio\\.run",
+    "async def"
+   ]
+  }
+ },
+ {
+  "id": "tg_aiogram_start",
+  "cat": "tgbot",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "Telegram-бот на aiogram 3: команда /start приветствует по имени пользователя, а любое текстовое сообщение бот повторяет в ответ",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "forbid": [
+    "\\d{8,}:[A-Za-z0-9_-]{30,}",
+    "executor\\.start_polling",
+    "message_handler",
+    "from aiogram\\.utils import executor"
+   ],
+   "must": [
+    "from aiogram import",
+    "Dispatcher",
+    "CommandStart|Command\\(",
+    "asyncio\\.run",
+    "start_polling",
+    "os\\.(environ|getenv)",
+    "\\.answer\\("
+   ]
+  }
+ },
+ {
+  "id": "tg_aiogram_text",
+  "cat": "tgbot",
+  "kind": "chat",
+  "lang": "python",
+  "prompt": "Напиши обработчик текстовых сообщений для aiogram 3, который отвечает, сколько в сообщении символов.",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 8,
+   "syntax": "python",
+   "forbid": [
+    "message_handler",
+    "executor"
+   ],
+   "must": [
+    "F\\.text|content_types|Message",
+    "router\\.message|dp\\.message",
+    "len\\(",
+    "async def"
+   ]
+  }
+ },
+ {
+  "id": "tg_telebot",
+  "cat": "tgbot",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "Telegram-бот на pyTelegramBotAPI (telebot): команды /start и /help с разными ответами, на остальной текст бот отвечает «Не понял, напиши /help»",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "forbid": [
+    "\\d{8,}:[A-Za-z0-9_-]{30,}"
+   ],
+   "must": [
+    "import telebot|from telebot import",
+    "TeleBot\\(",
+    "@bot\\.message_handler",
+    "commands=\\[[\\\"']start[\\\"']",
+    "polling",
+    "os\\.(environ|getenv)"
+   ]
+  }
+ },
+ {
+  "id": "tg_inline",
+  "cat": "tgbot",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "Telegram-бот на aiogram 3: по команде /menu показывает сообщение с двумя inline-кнопками «Да» и «Нет», по нажатию меняет текст сообщения на выбранный вариант",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "forbid": [
+    "\\d{8,}:[A-Za-z0-9_-]{30,}",
+    "message_handler",
+    "callback_query_handler",
+    "executor"
+   ],
+   "must": [
+    "InlineKeyboardMarkup|InlineKeyboardBuilder",
+    "InlineKeyboardButton",
+    "callback_data",
+    "F\\.data|CallbackQuery",
+    "\\.answer\\(",
+    "os\\.(environ|getenv)",
+    "asyncio\\.run"
+   ]
+  }
+ },
+ {
+  "id": "tg_fsm",
+  "cat": "tgbot",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "Telegram-бот на aiogram 3 с FSM: по команде /anketa спрашивает имя, затем возраст (только число), в конце выводит анкету и сбрасывает состояние",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "forbid": [
+    "\\d{8,}:[A-Za-z0-9_-]{30,}",
+    "message_handler",
+    "executor"
+   ],
+   "must": [
+    "StatesGroup",
+    "State\\(\\)",
+    "FSMContext",
+    "set_state",
+    "update_data|get_data",
+    "state\\.clear\\(\\)|state\\.finish\\(\\)",
+    "os\\.(environ|getenv)"
+   ]
+  }
+ },
+ {
+  "id": "tg_fix_aiogram2",
+  "cat": "tgbot",
+  "kind": "edit",
+  "lang": "python",
+  "action": "fix",
+  "error": "ImportError: cannot import name 'executor' from 'aiogram.utils'",
+  "code": "import os\nfrom aiogram import Bot, Dispatcher, types\nfrom aiogram.utils import executor\n\nbot = Bot(token=os.environ[\"BOT_TOKEN\"])\ndp = Dispatcher(bot)\n\n\n@dp.message_handler(commands=[\"start\"])\nasync def start(message: types.Message):\n    await message.reply(\"Привет!\")\n\n\nif __name__ == \"__main__\":\n    executor.start_polling(dp, skip_updates=True)\n",
+  "checks": {
+   "syntax": "python",
+   "format": "fix",
+   "forbid": [
+    "executor",
+    "message_handler",
+    "\\d{8,}:[A-Za-z0-9_-]{30,}"
+   ],
+   "must": [
+    "Dispatcher",
+    "CommandStart|Command\\(",
+    "start_polling",
+    "asyncio\\.run"
+   ]
+  }
+ },
+ {
+  "id": "tg_comment",
+  "cat": "tgbot",
+  "kind": "edit",
+  "lang": "python",
+  "action": "comment",
+  "code": "import asyncio\nimport os\n\nfrom aiogram import Bot, Dispatcher, F\nfrom aiogram.filters import CommandStart\nfrom aiogram.types import Message\n\ndp = Dispatcher()\n\n\n@dp.message(CommandStart())\nasync def start(message: Message):\n    await message.answer(f\"Привет, {message.from_user.full_name}!\")\n\n\n@dp.message(F.text)\nasync def echo(message: Message):\n    await message.answer(message.text)\n\n\nasync def main():\n    bot = Bot(token=os.environ[\"BOT_TOKEN\"])\n    await dp.start_polling(bot)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "same_code": true,
+   "comments_ru": 3
+  }
+ },
+ {
+  "id": "hk_hello",
+  "cat": "heroku",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "модуль для Heroku/Hikka: команда .hello отвечает «Привет из модуля!»; у модуля есть имя в strings",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "from \\.\\. import loader",
+    "@loader\\.tds",
+    "class \\w+\\(loader\\.Module\\)",
+    "@loader\\.command\\(",
+    "utils\\.answer",
+    "strings\\s*=",
+    "async def \\w+\\(self, message"
+   ],
+   "forbid": [
+    "\\d{8,}:[A-Za-z0-9_-]{30,}"
+   ]
+  }
+ },
+ {
+  "id": "hk_ping",
+  "cat": "heroku",
+  "kind": "chat",
+  "lang": "python",
+  "prompt": "Напиши модуль для Hikka: команда .ping отвечает «pong» и временем отклика в миллисекундах.",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 8,
+   "syntax": "python",
+   "must": [
+    "from \\.\\. import loader",
+    "@loader\\.tds",
+    "loader\\.Module",
+    "@loader\\.command\\(",
+    "time",
+    "utils\\.answer"
+   ]
+  }
+ },
+ {
+  "id": "hk_config",
+  "cat": "heroku",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "модуль для Heroku/Hikka с настройкой: в конфиге параметр greeting (строка, по умолчанию «Привет»), команда .greet отправляет это приветствие",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "must": [
+    "from \\.\\. import loader",
+    "@loader\\.tds",
+    "loader\\.ModuleConfig",
+    "loader\\.ConfigValue",
+    "self\\.config\\[",
+    "@loader\\.command\\("
+   ]
+  }
+ },
+ {
+  "id": "hk_fix",
+  "cat": "heroku",
+  "kind": "edit",
+  "lang": "python",
+  "action": "fix",
+  "error": "NameError: name 'loader' is not defined",
+  "code": "class EchoMod(loader.Module):\n    strings = {\"name\": \"Echo\"}\n\n    async def echocmd(self, message):\n        \"\"\"<текст> — повторить текст\"\"\"\n        args = utils.get_args_raw(message)\n        await utils.answer(message, args or \"Нет текста\")\n",
+  "checks": {
+   "syntax": "python",
+   "format": "fix",
+   "must": [
+    "from \\.\\. import loader",
+    "@loader\\.tds",
+    "class \\w+\\(loader\\.Module\\)",
+    "@loader\\.command\\(|async def \\w+cmd",
+    "utils\\.answer"
+   ]
+  }
+ },
+ {
+  "id": "hk_explain",
+  "cat": "heroku",
+  "kind": "edit",
+  "lang": "python",
+  "action": "explain",
+  "code": "from .. import loader, utils\n\n\n@loader.tds\nclass CounterMod(loader.Module):\n    strings = {\"name\": \"Counter\"}\n\n    def __init__(self):\n        self.count = 0\n\n    @loader.command()\n    async def count(self, message):\n        self.count += 1\n        await utils.answer(message, f\"Счёт: {self.count}\")\n",
+  "checks": {
+   "format": "explain",
+   "russian": true,
+   "prose_min": 80
+  }
+ },
+ {
+  "id": "hk_comment",
+  "cat": "heroku",
+  "kind": "edit",
+  "lang": "python",
+  "action": "comment",
+  "code": "from .. import loader, utils\n\n\n@loader.tds\nclass RepeatMod(loader.Module):\n    strings = {\"name\": \"Repeat\"}\n\n    @loader.command()\n    async def rep(self, message):\n        args = utils.get_args_raw(message)\n        if not args:\n            await utils.answer(message, \"Нет текста\")\n            return\n        await utils.answer(message, args * 3)\n",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "same_code": true,
+   "comments_ru": 3
+  }
+ },
+ {
+  "id": "fim_py_loop",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "python",
+  "prefix": "def fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        ",
+  "suffix": "\n    return a\n",
+  "checks": {
+   "fim": true,
+   "syntax": "python",
+   "must": [
+    "a, b = b, a \\+ b|a, b = b, b \\+ a|tmp|temp|c = a \\+ b"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nassert fib(10) == 55\nassert fib(1) == 1\nassert fib(0) == 0\n"
+   }
+  }
+ },
+ {
+  "id": "fim_py_init",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "python",
+  "prefix": "class User:\n    def __init__(self, name, age):\n        ",
+  "suffix": "\n\n    def __str__(self):\n        return f\"{self.name} ({self.age})\"\n",
+  "checks": {
+   "fim": true,
+   "syntax": "python",
+   "must": [
+    "self\\.name\\s*=\\s*name",
+    "self\\.age\\s*=\\s*age"
+   ],
+   "run": {
+    "lang": "python",
+    "append": "\nu = User('Аня', 30)\nassert str(u) == 'Аня (30)'\n"
+   }
+  }
+ },
+ {
+  "id": "fim_py_return",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "python",
+  "prefix": "def is_even(n):\n    \"\"\"Вернуть True, если n чётное.\"\"\"\n    return ",
+  "suffix": "\n",
+  "checks": {
+   "fim": true,
+   "syntax": "python",
+   "run": {
+    "lang": "python",
+    "append": "\nassert is_even(4) is True\nassert is_even(7) is False\n"
+   }
+  }
+ },
+ {
+  "id": "fim_js_reverse",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "js",
+  "prefix": "function reverse(str) {\n  return ",
+  "suffix": ";\n}\n",
+  "checks": {
+   "fim": true,
+   "syntax": "js",
+   "must": [
+    "split|reverse|for|\\[\\.\\.\\."
+   ],
+   "run": {
+    "lang": "js",
+    "append": "\nrequire('assert').strictEqual(reverse('abc'), 'cba');\n"
+   }
+  }
+ },
+ {
+  "id": "fim_js_handler",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "js",
+  "prefix": "const btn = document.querySelector('#toggle');\nconst box = document.querySelector('#box');\nbtn.addEventListener('click', () => {\n  ",
+  "suffix": "\n});\n",
+  "checks": {
+   "fim": true,
+   "syntax": "js",
+   "must": [
+    "classList|style|textContent|innerHTML"
+   ]
+  }
+ },
+ {
+  "id": "fim_html_li",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "html",
+  "prefix": "<!DOCTYPE html>\n<html>\n<body>\n<ul>\n  <li>Один</li>\n  <li>Два</li>\n  ",
+  "suffix": "\n</ul>\n</body>\n</html>\n",
+  "checks": {
+   "fim": true,
+   "syntax": "html",
+   "must": [
+    "<li>"
+   ]
+  }
+ },
+ {
+  "id": "fim_css_btn",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "css",
+  "prefix": ".btn {\n  background: #4caf50;\n  color: white;\n  ",
+  "suffix": "\n}\n",
+  "checks": {
+   "fim": true,
+   "syntax": "css",
+   "must": [
+    "[a-z-]+\\s*:\\s*[^;{}]+;"
+   ]
+  }
+ },
+ {
+  "id": "fim_tg_start",
+  "cat": "fim",
+  "kind": "fim",
+  "lang": "python",
+  "prefix": "from aiogram import Router\nfrom aiogram.filters import CommandStart\nfrom aiogram.types import Message\n\nrouter = Router()\n\n\n@router.message(CommandStart())\nasync def start(message: Message):\n    ",
+  "suffix": "\n",
+  "checks": {
+   "fim": true,
+   "syntax": "python",
+   "must": [
+    "message\\.(answer|reply)\\("
+   ]
+  }
+ }
+]

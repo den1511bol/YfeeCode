@@ -31,6 +31,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import com.chaquo.python.Python
+import dev.yfeeeee.yfeecode.ai.AiActions
+import dev.yfeeeee.yfeecode.ai.AiEngine
+import dev.yfeeeee.yfeecode.ai.LlamaBridge
+import dev.yfeeeee.yfeecode.ai.AiEditorUi
+import dev.yfeeeee.yfeecode.ai.AiPrefs
+import dev.yfeeeee.yfeecode.ai.ChatScreen
+import dev.yfeeeee.yfeecode.ai.ModelManager
+import dev.yfeeeee.yfeecode.ai.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,7 +56,7 @@ fun App(
 ) {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("session", android.content.Context.MODE_PRIVATE) }
-    var tab by remember { mutableIntStateOf(sp.getInt("tab", 0).coerceIn(0, 4)) }
+    var tab by remember { mutableIntStateOf(sp.getInt("tab", 0).coerceIn(0, 5)) }
     LaunchedEffect(tab) { sp.edit().putInt("tab", tab).apply() }
     var showSettings by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -135,7 +143,7 @@ fun App(
                     onGone = { gone ->
                         val prefix = gone.absolutePath
                         val dead = open.filter { it.file.absolutePath == prefix || it.file.absolutePath.startsWith(prefix + File.separator) }
-                        dead.forEach { it.markSaved() }
+                        dead.forEach { it.markSaved(); AiActions.forget(it) }
                         open.removeAll(dead.toSet())
                         clampActive()
                     }) { f, line ->
@@ -149,9 +157,11 @@ fun App(
                     onClose = { i ->
                         val e = open[i]
                         if (e.dirty) store.write(e.file, e.text)
+                        AiActions.forget(e) // ИИ: убрать хост закрытой вкладки (иначе утечка)
                         open.removeAt(i); clampActive()
                     },
-                    goTerminal = { tab = 2 }
+                    goTerminal = { tab = 2 },
+                    onOpenChat = { tab = 5 }
                 )
                 2 -> TerminalScreen(term, open.getOrNull(active)?.file, dir) { p, line ->
                     val f = File(p).takeIf { it.isFile } ?: store.root.walkTopDown().firstOrNull { it.isFile && it.name == File(p).name }
@@ -162,6 +172,13 @@ fun App(
                     }
                 }
                 4 -> LinuxScreen(store)
+                5 -> ChatScreen(
+                    file = open.getOrNull(active),
+                    onInsert = { code ->
+                        val st = open.getOrNull(active)
+                        if (st != null) { AiActions.insertAtCursor(st, code); tab = 1; true } else false
+                    }
+                )
                 else -> LearnScreen()
             }
         }
@@ -181,6 +198,34 @@ fun App(
                     SettingSwitch("Автопробелы вокруг = + - ,", Settings.autoSpace) { Settings.autoSpace = it }
                     SettingSwitch("Эффекты набора", TypingFxPrefs.enabled) { TypingFxPrefs.enabled = it; TypingFxPrefs.save(ctx) }
                     SettingSwitch("Звуки набора", TypingFxPrefs.sfx) { TypingFxPrefs.sfx = it; TypingFxPrefs.save(ctx) }
+                    LaunchedEffect(Unit) { while (true) { delay(1000); ModelManager.poll(ctx) } }
+                    Text("ИИ-помощник", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
+                    SettingSwitch("Включить помощника", AiPrefs.enabled) { AiPrefs.enabled = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Скачивать модель автоматически", AiPrefs.autoDownload) { AiPrefs.autoDownload = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Только по Wi-Fi", AiPrefs.wifiOnly) { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) }
+                    val aiState = ModelManager.state
+                    val aiBusy = aiState is ModelManager.State.Queued || aiState is ModelManager.State.WaitingWifi ||
+                        aiState is ModelManager.State.Downloading || aiState is ModelManager.State.Verifying
+                    Text(aiState.label(), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                        color = if (aiState is ModelManager.State.Failed) Color(0xFFEF4444) else Color.Unspecified)
+                    if (aiState is ModelManager.State.Downloading) LinearProgressIndicator(progress = { aiState.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    // availabilityChecked не Compose-состояние: до прогрева библиотеки опрашиваем его сами
+                    var aiChecked by remember { mutableStateOf(LlamaBridge.availabilityChecked) }
+                    LaunchedEffect(aiChecked) { while (!aiChecked) { delay(300); aiChecked = LlamaBridge.availabilityChecked } }
+                    val aiUsable = AiPrefs.enabled && aiChecked && LlamaBridge.available
+                    if (aiChecked && !LlamaBridge.available)
+                        Text("Библиотека ИИ недоступна на этом устройстве", color = Color(0xFFEF4444), fontSize = 12.sp)
+                    Row {
+                        if (aiUsable && (aiState is ModelManager.State.NotDownloaded || aiState is ModelManager.State.Failed))
+                            TextButton(onClick = { ModelManager.startDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Скачать") }
+                        if (aiBusy && aiState !is ModelManager.State.Verifying)
+                            TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена") }
+                        if (aiBusy && aiState !is ModelManager.State.Verifying && ModelManager.wifiChangeNeedsRestart(ctx))
+                            TextButton(onClick = { ModelManager.restartDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Перезапустить загрузку") }
+                        if (aiState is ModelManager.State.Ready)
+                            TextButton(onClick = { AiEngine.cancel(); AiEngine.unload(); ModelManager.delete(ctx) }) { Text("Удалить модель") }
+                    }
+                    Text("Qwen2.5-Coder (Apache-2.0), llama.cpp (MIT)", color = Color(0xFFA87F81), fontSize = 11.sp)
                     SettingSwitch("Автопроверка обновлений", Settings.autoUpdate) { Settings.autoUpdate = it }
                     Text("Версия: ${Updater.currentLabel}", color = Color(0xFFA87F81), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     if (Updater.status.isNotEmpty()) Text(Updater.status, color = Color(0xFFEF4444), fontSize = 12.sp)
@@ -205,10 +250,10 @@ fun App(
             }
         )
         NavigationBar(containerColor = Color(0xFF240B0B)) {
-            listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory)
+            listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory, "ИИ" to Icons.Default.AutoAwesome)
                 .forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(icon, label) }, label = { Text(label) })
+                        icon = { Icon(icon, label) }, label = { Text(label, maxLines = 1, softWrap = false, fontSize = 11.sp) })
                 }
         }
     }
@@ -372,7 +417,8 @@ private fun FileRow(name: String, isDir: Boolean, onRename: () -> Unit, onDelete
 @Composable
 fun EditorScreen(
     open: List<EditorState>, active: Int, store: FileStore, term: TerminalState,
-    onExport: (File) -> Unit, onSelect: (Int) -> Unit, onClose: (Int) -> Unit, goTerminal: () -> Unit
+    onExport: (File) -> Unit, onSelect: (Int) -> Unit, onClose: (Int) -> Unit, goTerminal: () -> Unit,
+    onOpenChat: () -> Unit = {}
 ) {
     val state = open.getOrNull(active)
     if (state == null) {
@@ -403,6 +449,7 @@ fun EditorScreen(
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))
     var syntaxErr by remember(state) { mutableStateOf("") }
+    val aiHost = remember(state) { AiActions.host(state) } // ИИ-помощник (developer: @yfeeeee)
     val spE = LocalContext.current.getSharedPreferences("session", android.content.Context.MODE_PRIVATE)
     LaunchedEffect(state.text) {
         delay(1500) // autosave 1.5 s after the last edit
@@ -463,6 +510,7 @@ fun EditorScreen(
             ToolIcon(Icons.Default.ArrowBack, "Назад к месту вызова") {
                 if (state.backPos >= 0) { state.moveTo(state.backPos); state.backPos = -1 }
             }
+            ToolIcon(Icons.Default.AutoAwesome, "ИИ-помощник") { aiHost.menuOpen = true }
             ToolIcon(Icons.Default.Keyboard, "Клавиатура") { showKb = !showKb }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF240B0B)).horizontalScroll(rememberScrollState()),
@@ -523,6 +571,7 @@ fun EditorScreen(
         TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
             CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fx else null)
         }
+        AiEditorUi(aiHost, syntaxErr.takeIf { it.isNotEmpty() }?.let { "строка " + it.substringBefore("|") + ": " + it.substringAfter("|") }, onOpenChat)
         val sugg = remember(state.text, state.cursor) { Completer.suggest(state.text, state.cursor, state.lang) }
         if (showKb && !findOpen && sugg.isNotEmpty()) {
             Row(
