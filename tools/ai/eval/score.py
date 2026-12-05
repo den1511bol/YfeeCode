@@ -82,10 +82,24 @@ def extract_edit(text):
     return strip_fences(text).strip("\n")
 
 
+SMALL_CTX = 2048
+BLANK_STOP = False  # как Prompts.fimBlankStop: у малого окна вставка обрывается на пустой строке (задаётся в score_all)
+
+
+def _blank_cut(s):
+    """Позиция пустой строки после ведущих переводов строки (как AiLogic.cleanFim) или -1."""
+    lead = len(s) - len(s.lstrip("\r\n"))
+    return s.find("\n\n", lead)
+
+
 def clean_fim(out):
     s = out
     for st in FIM_STOPS:
         i = s.find(st)
+        if i >= 0:
+            s = s[:i]
+    if BLANK_STOP:
+        i = _blank_cut(s)
         if i >= 0:
             s = s[:i]
     if "```" in s:
@@ -417,7 +431,8 @@ def score_task(task, resp):
 
 def _score_fim(task, ck, resp, text, res, add):
     mid = clean_fim(text)
-    add("fim_stopped", not resp.get("hit_limit"), "did not stop on its own (hit the token limit)")
+    stopped_by_blank = BLANK_STOP and _blank_cut(text) >= 0
+    add("fim_stopped", not resp.get("hit_limit") or stopped_by_blank, "did not stop on its own (hit the token limit)")
     add("fim_nonempty", mid.strip() != "", "empty completion")
     add("fim_no_markup", "```" not in text and "<|" not in mid, "fences or special tokens in the answer")
     add("fim_short", len(mid) <= FIM_MAX_CHARS, "%d chars, looks like runaway generation" % len(mid))
@@ -446,7 +461,9 @@ def load_jsonl(path):
         return [json.loads(l) for l in f if l.strip()]
 
 
-def score_all(tasks, answers):
+def score_all(tasks, answers, ctx=4096):
+    global BLANK_STOP
+    BLANK_STOP = ctx <= SMALL_CTX
     by_id = {}
     for a in answers:
         by_id.setdefault(a["id"], []).append(a)

@@ -84,8 +84,9 @@ def main():
             json.dump(tasks, f, ensure_ascii=False)
         pd = subprocess.run([os.path.join(HERE, "build_promptdump.sh")], check=True, capture_output=True, text=True).stdout.strip().splitlines()[-1]
         prompts_path = os.path.join(run_dir, "prompts.jsonl")
+        refused_path = os.path.join(run_dir, "refused.txt")
         with open(prompts_path, "wb") as f:
-            p = subprocess.run([pd, tasks_path, str(a.ctx)], stdout=f, stderr=subprocess.PIPE)
+            p = subprocess.run([pd, tasks_path, str(a.ctx), refused_path], stdout=f, stderr=subprocess.PIPE)
         if p.returncode != 0:
             sys.exit("PromptDump failed:\n" + p.stderr.decode("utf-8", "replace"))
         binary = subprocess.run([os.path.join(HERE, "build_eval.sh"), "static"], check=True, capture_output=False,
@@ -103,7 +104,15 @@ def main():
             sys.exit("llm_eval failed (rc=%d), see %s/llm_eval.log" % (rc, run_dir))
 
     answers = score.load_jsonl(answers_path)
-    res = score.score_all(tasks, answers)
+    # задачи, которые приложение отклонило бы (TOO_BIG), модели не отправлялись: считаются проваленными
+    refused_file = os.path.join(os.path.dirname(answers_path), "refused.txt")
+    if os.path.exists(refused_file):
+        with open(refused_file, encoding="utf-8") as rf:
+            for tid in [x for x in rf.read().split() if x]:
+                for rep in range(a.reps):
+                    answers.append({"id": tid, "rep": rep, "ok": False, "error": "app refuses (code too big for the window)",
+                                    "text": "", "ms": 0, "tokens": 0, "tok_s": 0, "hit_limit": False})
+    res = score.score_all(tasks, answers, ctx=a.ctx)
     prompts_kt = os.path.join(ROOT, "app/src/main/java/dev/yfeeeee/yfeecode/ai/Prompts.kt")
     try:
         with open(prompts_kt, "rb") as f:

@@ -103,8 +103,8 @@ class AiActionHost(val state: EditorState) {
                     explainTitle = "Объяснение ($what)"; explainText = ""; explainOpen = true
                     busy = "Объясняю…"
                     // код не заменяется: слишком длинный просто подрезается под окно контекста (начало и конец)
-                    val explainChars = minOf(Prompts.MAX_CODE_CHARS, Prompts.codeCharsFor(nCtx, Prompts.EXPLAIN))
-                    AiEngine.chat(ctx, Prompts.explain(lang, code, explainChars), Prompts.EXPLAIN) { r ->
+                    val explainChars = Prompts.explainChars(nCtx)
+                    AiEngine.chat(ctx, Prompts.explain(lang, code, explainChars, nCtx), Prompts.EXPLAIN) { r ->
                         busy = null
                         if (!r.ok) { explainOpen = false; message = r.error } else { explainText = r.text }
                     }
@@ -130,9 +130,9 @@ class AiActionHost(val state: EditorState) {
                         return
                     }
                     val (msgs, title, busyText) = when (action) {
-                        AiAction.FIX -> Triple(Prompts.fix(lang, code, errText), "Исправления ($what)", "Ищу ошибки…")
-                        AiAction.OPTIMIZE -> Triple(Prompts.optimize(lang, code), "Оптимизация ($what)", "Оптимизирую…")
-                        else -> Triple(Prompts.comment(lang, code), "Комментарии ($what)", "Пишу комментарии…")
+                        AiAction.FIX -> Triple(Prompts.fix(lang, code, errText, nCtx), "Исправления ($what)", "Ищу ошибки…")
+                        AiAction.OPTIMIZE -> Triple(Prompts.optimize(lang, code, nCtx), "Оптимизация ($what)", "Оптимизирую…")
+                        else -> Triple(Prompts.comment(lang, code, nCtx), "Комментарии ($what)", "Пишу комментарии…")
                     }
                     busy = busyText
                     AiEngine.chat(ctx, msgs, Prompts.EDIT, strict = true) { r ->
@@ -144,7 +144,7 @@ class AiActionHost(val state: EditorState) {
                     if (code.isBlank()) { message = "Нечего тестировать: файл пуст."; return }
                     if (code.length > Prompts.testsMaxChars(nCtx)) { message = "Кода слишком много для тестов на этой модели. Выдели нужный фрагмент."; return }
                     busy = "Пишу тесты…"
-                    AiEngine.chat(ctx, Prompts.tests(lang, code), Prompts.EDIT, strict = true) { r ->
+                    AiEngine.chat(ctx, Prompts.tests(lang, code, nCtx), Prompts.EDIT, strict = true) { r ->
                         busy = null
                         // тесты добавляются в конец файла, а не заменяют код
                         finishEdit(r, "Тесты ($what)", base.length, base.length, "", base, prefix = "\n\n", appendToEnd = true)
@@ -170,7 +170,7 @@ class AiActionHost(val state: EditorState) {
             val end = if (state.hasSel) state.selEnd else pos
             busy = "Генерирую…"
             // в непустой файл вставляется фрагмент без обвязки документа
-            AiEngine.chat(ctx, Prompts.generate(description, state.lang, fragment = !empty), Prompts.PAGE) { r ->
+            AiEngine.chat(ctx, Prompts.generate(description, state.lang, fragment = !empty, nCtx = AiEngine.ctxFor(ctx)), Prompts.PAGE) { r ->
                 busy = null
                 // пустой/пробельный файл заменяется целиком: original пустой, чтобы accept не искал пробелы в тексте
                 if (empty) finishEdit(r, "Новый файл по описанию", 0, base.length, "", base)

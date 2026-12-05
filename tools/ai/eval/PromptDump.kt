@@ -5,7 +5,10 @@
 // The system prompt stays in one place: Prompts.kt. Compiled together with Prompts.kt, AiLogic.kt and Lang.kt
 // by build_promptdump.sh (embedded Kotlin compiler from Gradle).
 //
-// Usage: PromptDump <tasks.json> [nCtx=4096]
+// Edit tasks mirror AiActions: size limits (editMaxChars/testsMaxChars) and the strict "fits" check; a task the app would
+// refuse (TOO_BIG) is not sent to the model: its id goes to the optional refused file and is scored as a failure.
+//
+// Usage: PromptDump <tasks.json> [nCtx=4096] [refused.txt]
 import dev.yfeeeee.yfeecode.Lang
 import dev.yfeeeee.yfeecode.ai.AiLogic
 import dev.yfeeeee.yfeecode.ai.GenSpec
@@ -108,6 +111,7 @@ fun main(args: Array<String>) {
     @Suppress("UNCHECKED_CAST")
     val tasks = JsonReader(File(args[0]).readText()).value() as List<Map<String, Any?>>
     val out = StringBuilder()
+    val refused = ArrayList<String>()
     for (t in tasks) {
         val id = t.s("id")
         val kind = t.s("kind")
@@ -120,7 +124,7 @@ fun main(args: Array<String>) {
                 // как AiChat.send: system (с файлом или без) + история + вопрос
                 spec = Prompts.CHAT
                 val f = t.map("file")
-                val system = if (f != null) Prompts.withFileContext(f.s("name"), lang(f.s("lang")), f.s("code"), nCtxFileChars(nCtx), t.s("prompt")) else Prompts.systemFor(t.s("prompt"), lg)
+                val system = if (f != null) Prompts.withFileContext(f.s("name"), lang(f.s("lang")), f.s("code"), Prompts.fileContextChars(nCtx), t.s("prompt"), nCtx) else Prompts.chatSystem(t.s("prompt"), lg, nCtx)
                 val hist = ArrayList<Pair<String, String>>()
                 hist.add("system" to system)
                 @Suppress("UNCHECKED_CAST")
@@ -131,23 +135,35 @@ fun main(args: Array<String>) {
             "edit" -> {
                 val code = t.s("code")
                 val err = t["error"] as? String
-                when (t.s("action")) {
-                    "fix" -> { spec = Prompts.EDIT; msgs = Prompts.fix(lg, code, err) }
-                    "optimize" -> { spec = Prompts.EDIT; msgs = Prompts.optimize(lg, code) }
-                    "comment" -> { spec = Prompts.EDIT; msgs = Prompts.comment(lg, code) }
-                    "tests" -> { spec = Prompts.EDIT; msgs = Prompts.tests(lg, code) }
-                    "explain" -> { spec = Prompts.EXPLAIN; msgs = Prompts.explain(lg, code) }
-                    else -> error("task $id: unknown action '${t.s("action")}'")
+                val action = t.s("action")
+                // как AiActions: номер строки в ошибке только без выделения; здесь ошибка передаётся, если задана в задаче
+                val errLen = if (action == "fix") (err?.take(200)?.length ?: 0) else 0
+                spec = if (action == "explain") Prompts.EXPLAIN else Prompts.EDIT
+                var tooBig = false
+                when (action) {
+                    "fix", "optimize", "comment" -> if (code.length + errLen > Prompts.editMaxChars(nCtx)) tooBig = true
+                    "tests" -> if (code.length > Prompts.testsMaxChars(nCtx)) tooBig = true
                 }
+                msgs = when (action) {
+                    "fix" -> Prompts.fix(lg, code, err?.take(200), nCtx)
+                    "optimize" -> Prompts.optimize(lg, code, nCtx)
+                    "comment" -> Prompts.comment(lg, code, nCtx)
+                    "tests" -> Prompts.tests(lg, code, nCtx)
+                    "explain" -> Prompts.explain(lg, code, Prompts.explainChars(nCtx), nCtx)
+                    else -> error("task $id: unknown action '$action'")
+                }
+                // strict-режим AiEngine.chat: правки не режутся, а отклоняются
+                if (action != "explain" && !AiLogic.fits(msgs, promptBudget(spec, nCtx))) tooBig = true
+                if (tooBig) { refused.add(id); continue }
             }
-            "generate" -> { spec = Prompts.PAGE; msgs = Prompts.generate(t.s("prompt"), lg) }
+            "generate" -> { spec = Prompts.forCtx(Prompts.PAGE, nCtx); msgs = Prompts.generate(t.s("prompt"), lg, nCtx = nCtx) }
             "fim" -> { spec = Prompts.fimSpec(nCtx); fimPrompt = Prompts.fim(t.s("prefix"), t.s("suffix")) }
             else -> error("task $id: unknown kind '$kind'")
         }
         val sb = StringBuilder("{\"id\":${jstr(id)},")
         if (msgs != null) {
             // как AiEngine.chat: подрезка истории под бюджет окна
-            val budget = (nCtx - spec.maxTokens - 64).coerceAtLeast(256)
+            val budget = promptBudget(spec, nCtx)
             val fitted = AiLogic.fitLast(AiLogic.trimHistory(msgs, budget), budget)
             sb.append("\"mode\":\"chat\",\"messages\":[")
             sb.append(fitted.joinToString(",") { "{\"role\":${jstr(it.first)},\"content\":${jstr(it.second)}}" })
@@ -159,9 +175,10 @@ fun main(args: Array<String>) {
         sb.append("\"gen\":${specJson(spec)}}")
         out.append(sb).append('\n')
     }
+    args.getOrNull(2)?.let { File(it).writeText(refused.joinToString("\n")) }
     System.out.write(out.toString().toByteArray(Charsets.UTF_8))
     System.out.flush()
 }
 
-/** Тот же расчёт, что AiEngine.fileContextChars (там он зависит от nCtx). */
-private fun nCtxFileChars(nCtx: Int): Int = if (nCtx <= 2048) 2000 else 4500
+/** Тот же расчёт, что AiEngine.promptBudget. */
+private fun promptBudget(spec: GenSpec, nCtx: Int): Int = (nCtx - spec.maxTokens - 64).coerceAtLeast(256)

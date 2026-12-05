@@ -134,7 +134,7 @@ object AiEngine {
     /** Сколько символов файла разумно класть в контекст при текущем размере окна (с [ctx] размер считается заново). */
     fun fileContextChars(ctx: Context? = null): Int {
         if (ctx != null) nCtx = ctxFor(ctx)
-        return if (nCtx <= 2048) 2000 else 4500
+        return Prompts.fileContextChars(nCtx)
     }
 
     private fun toParams(s: GenSpec) = LlamaBridge.GenParams(
@@ -187,19 +187,21 @@ object AiEngine {
     fun complete(ctx: Context, prefix: String, suffix: String, onDone: (AiResult) -> Unit) {
         submit(ctx, onDone) {
             val spec = Prompts.fimSpec(nCtx)
+            val stops = Prompts.fimStops(nCtx)
+            val blank = Prompts.fimBlankStop(nCtx)
             val sb = StringBuilder()
             var n = 0
             var last = 0L
-            val out = LlamaBridge.complete(Prompts.fim(prefix, suffix), Prompts.fimStops(nCtx), toParams(spec)) { piece ->
+            val out = LlamaBridge.complete(Prompts.fim(prefix, suffix), stops, toParams(spec)) { piece ->
                 sb.append(piece); n++
                 val now = SystemClock.uptimeMillis()
-                if (now - last > 50) { last = now; partial = AiLogic.cleanFim(sb.toString(), suffix = suffix) }
+                if (now - last > 50) { last = now; partial = AiLogic.cleanFim(sb.toString(), stops, suffix, blank) }
                 !cancelled
             }
             val err = LlamaBridge.lastError()
             val raw = if (out.isNotBlank()) out else sb.toString()
             if (raw.isBlank() && !cancelled && err.isNotBlank() && err != LlamaBridge.CANCELLED) return@submit AiResult("", false, "Ошибка ядра ИИ: $err")
-            val text = AiLogic.cleanFim(raw, suffix = suffix)
+            val text = AiLogic.cleanFim(raw, stops, suffix, blank)
             partial = text
             AiResult(text, true, cancelled = cancelled, truncated = n * 5 >= spec.maxTokens * 4)
         }
@@ -328,8 +330,9 @@ object AiChat {
             while (messages.size > MAX_MSGS) messages.removeAt(0)
             return false
         }
+        val nCtx = AiEngine.ctxFor(ctx)
         val system = if (attach && fileName != null && !code.isNullOrBlank())
-            Prompts.withFileContext(fileName, lang, code, AiEngine.fileContextChars(ctx), q) else Prompts.systemFor(q, lang)
+            Prompts.withFileContext(fileName, lang, code, AiEngine.fileContextChars(ctx), q, nCtx) else Prompts.chatSystem(q, lang, nCtx)
         val hist = ArrayList<Pair<String, String>>()
         hist.add("system" to system)
         for (m in messages) if (!m.isError && m.text.isNotBlank()) hist.add(m.role to m.text)

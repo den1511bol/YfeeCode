@@ -166,9 +166,15 @@ object AiLogic {
     }
 
     /** Чистка результата FIM: обрезает по стоп-токенам, убирает ограждения. */
-    fun cleanFim(out: String, stops: List<String> = Prompts.FIM_STOPS, suffix: String = ""): String {
+    fun cleanFim(out: String, stops: List<String> = Prompts.FIM_STOPS, suffix: String = "", blankStop: Boolean = false): String {
         var s = out
         for (st in stops) { val i = s.indexOf(st); if (i >= 0) s = s.substring(0, i) }
+        if (blankStop) {
+            // пустая строка обрывает вставку, но не ведущие переводы строк самой вставки
+            val lead = s.indexOfFirst { it != '\n' && it != '\r' }.let { if (it < 0) s.length else it }
+            val i = s.indexOf("\n\n", lead)
+            if (i >= 0) s = s.substring(0, i)
+        }
         if (s.contains("```")) s = stripFences(s)
         // срезаем только пробелы и табы: перевод строки в конце вставки нужен, если дальше идёт текст
         s = s.trimEnd(' ', '\t')
