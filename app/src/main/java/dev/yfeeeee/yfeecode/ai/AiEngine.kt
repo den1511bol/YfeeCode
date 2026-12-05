@@ -186,11 +186,11 @@ object AiEngine {
     /** Дописывание кода (FIM) между [prefix] и [suffix]. В AiResult.text только вставка. */
     fun complete(ctx: Context, prefix: String, suffix: String, onDone: (AiResult) -> Unit) {
         submit(ctx, onDone) {
-            val spec = Prompts.FIM
+            val spec = Prompts.fimSpec(nCtx)
             val sb = StringBuilder()
             var n = 0
             var last = 0L
-            val out = LlamaBridge.complete(Prompts.fim(prefix, suffix), Prompts.FIM_STOPS, toParams(spec)) { piece ->
+            val out = LlamaBridge.complete(Prompts.fim(prefix, suffix), Prompts.fimStops(nCtx), toParams(spec)) { piece ->
                 sb.append(piece); n++
                 val now = SystemClock.uptimeMillis()
                 if (now - last > 50) { last = now; partial = AiLogic.cleanFim(sb.toString(), suffix = suffix) }
@@ -329,7 +329,7 @@ object AiChat {
             return false
         }
         val system = if (attach && fileName != null && !code.isNullOrBlank())
-            Prompts.withFileContext(fileName, lang, code, AiEngine.fileContextChars(ctx)) else Prompts.SYSTEM
+            Prompts.withFileContext(fileName, lang, code, AiEngine.fileContextChars(ctx), q) else Prompts.systemFor(q, lang)
         val hist = ArrayList<Pair<String, String>>()
         hist.add("system" to system)
         for (m in messages) if (!m.isError && m.text.isNotBlank()) hist.add(m.role to m.text)

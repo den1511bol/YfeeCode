@@ -120,7 +120,7 @@ fun main(args: Array<String>) {
                 // как AiChat.send: system (с файлом или без) + история + вопрос
                 spec = Prompts.CHAT
                 val f = t.map("file")
-                val system = if (f != null) Prompts.withFileContext(f.s("name"), lang(f.s("lang")), f.s("code"), nCtxFileChars(nCtx)) else Prompts.SYSTEM
+                val system = if (f != null) Prompts.withFileContext(f.s("name"), lang(f.s("lang")), f.s("code"), nCtxFileChars(nCtx), t.s("prompt")) else Prompts.systemFor(t.s("prompt"), lg)
                 val hist = ArrayList<Pair<String, String>>()
                 hist.add("system" to system)
                 @Suppress("UNCHECKED_CAST")
@@ -141,7 +141,7 @@ fun main(args: Array<String>) {
                 }
             }
             "generate" -> { spec = Prompts.PAGE; msgs = Prompts.generate(t.s("prompt"), lg) }
-            "fim" -> { spec = Prompts.FIM; fimPrompt = Prompts.fim(t.s("prefix"), t.s("suffix")) }
+            "fim" -> { spec = Prompts.fimSpec(nCtx); fimPrompt = Prompts.fim(t.s("prefix"), t.s("suffix")) }
             else -> error("task $id: unknown kind '$kind'")
         }
         val sb = StringBuilder("{\"id\":${jstr(id)},")
@@ -154,7 +154,7 @@ fun main(args: Array<String>) {
             sb.append("],\"prompt\":\"\",\"stops\":[],")
         } else {
             sb.append("\"mode\":\"complete\",\"messages\":[],\"prompt\":${jstr(fimPrompt!!)},")
-            sb.append("\"stops\":[${Prompts.FIM_STOPS.joinToString(",") { jstr(it) }}],")
+            sb.append("\"stops\":[${Prompts.fimStops(nCtx).joinToString(",") { jstr(it) }}],")
         }
         sb.append("\"gen\":${specJson(spec)}}")
         out.append(sb).append('\n')

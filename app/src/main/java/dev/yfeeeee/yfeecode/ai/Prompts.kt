@@ -18,16 +18,128 @@ object Prompts {
     private fun sys(t: String) = "system" to t
     private fun usr(t: String) = "user" to t
 
-    val SYSTEM: String = """
-Ты — ИИ-помощник по программированию внутри мобильного редактора кода YfeeCode (автор: @yfeeeee).
-Специализация: веб-кодинг (HTML, CSS, JavaScript), Python, Telegram-боты (aiogram 3, pyTelegramBotAPI, pyrogram) и модули для Heroku/Hikka (from .. import loader, utils; @loader.tds; class MyMod(loader.Module); @loader.command()).
+    /** Базовая часть системного промпта (около 200 токенов). Каркасы по теме добавляет [systemFor]. */
+    private const val SYSTEM_HEAD = """Ты — ИИ-помощник по программированию внутри мобильного редактора кода YfeeCode (автор: @yfeeeee).
+Специализация: HTML, CSS, JavaScript, Python, Telegram-боты (aiogram 3, pyTelegramBotAPI) и модули для Heroku/Hikka.
 Правила:
-- Отвечай по-русски, коротко и по делу, без воды и извинений.
+- Отвечай по-русски, коротко и по делу, без воды и извинений."""
+    private const val PROSE_RULE = "\n- После кода дай одно-два предложения пояснения по-русски."
+    private const val SYSTEM_TAIL = """
 - Код всегда в блоках с языком: ```python, ```html, ```javascript.
 - Пиши полный, сразу запускаемый код с нужными import. Не обрывай код на середине.
 - Не выдумывай функции и API. Если не уверен, скажи об этом одной фразой.
-- Не пиши токены и ключи в код: бери их из переменных окружения.
-""".trim()
+- Если в коде нужен токен бота или ключ, бери его из os.environ, не пиши в код."""
+
+    val SYSTEM: String = (SYSTEM_HEAD + PROSE_RULE + SYSTEM_TAIL).trim()
+
+    private const val Q3 = "\"\"\""
+
+    /** Каркас aiogram 3: подмешивается только к запросам про Telegram-ботов. */
+    private const val SCAFFOLD_AIOGRAM = """
+Эталон aiogram 3. Это aiogram 2, НЕ использовать: Dispatcher(bot), @dp.message_handler, executor, from aiogram.utils import executor.
+```python
+import asyncio, os
+from aiogram import Bot, Dispatcher, F, Router
+from aiogram.filters import Command, CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+
+router = Router()
+
+class Form(StatesGroup):
+    name = State()
+
+@router.message(CommandStart())
+async def start(message: Message, state: FSMContext):
+    await message.answer(f"Привет, {message.from_user.full_name}!")
+    await state.set_state(Form.name)
+
+@router.message(Form.name, F.text)
+async def got_name(message: Message, state: FSMContext):
+    await state.update_data(name=message.text)
+    data = await state.get_data()
+    await state.clear()
+
+@router.message(Command("menu"))
+async def menu(message: Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Да", callback_data="yes")]])
+    await message.answer("Выбери", reply_markup=kb)
+
+@router.callback_query(F.data == "yes")
+async def on_yes(call: CallbackQuery):
+    await call.message.edit_text("Да")
+    await call.answer()
+
+async def main():
+    bot = Bot(token=os.environ["BOT_TOKEN"])  # токен бота только из окружения
+    dp = Dispatcher()
+    dp.include_router(router)
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```"""
+
+    /** Каркас pyTelegramBotAPI. */
+    private const val SCAFFOLD_TELEBOT = """
+Эталон pyTelegramBotAPI:
+```python
+import os
+import telebot
+bot = telebot.TeleBot(os.environ["BOT_TOKEN"])  # токен бота только из окружения
+
+@bot.message_handler(commands=["start"])
+def start(message):
+    bot.reply_to(message, "Привет!")
+
+bot.infinity_polling()
+```"""
+
+    /** Каркас модуля Hikka/Heroku. */
+    private const val SCAFFOLD_HIKKA = """
+Эталон модуля Hikka/Heroku (имя команды = имя метода, первая строка docstring = описание):
+```python
+from .. import loader, utils
+
+@loader.tds
+class HelloMod(loader.Module):
+    ${Q3}Описание модуля${Q3}
+    strings = {"name": "Hello"}
+
+    def __init__(self):
+        self.config = loader.ModuleConfig(
+            loader.ConfigValue("greeting", "Привет", "Приветствие", validator=loader.validators.String()),
+        )
+
+    @loader.command()
+    async def hello(self, message):
+        ${Q3}<текст> — описание команды${Q3}
+        args = utils.get_args_raw(message)
+        await utils.answer(message, self.config["greeting"])
+```
+Только так: файл начинается с from .. import loader, utils, перед классом всегда @loader.tds, без aiogram и message.edit, ответ через utils.answer."""
+
+    private val RE_HIKKA = Regex("hikka|heroku|хикка|хероку|loader\\.|юзербот", RegexOption.IGNORE_CASE)
+    private val RE_TELEBOT = Regex("telebot|pytelegrambotapi", RegexOption.IGNORE_CASE)
+    private val RE_AIOGRAM = Regex("aiogram|аиограм|telegram|телеграм|(?<![\\p{L}])бот|(?<![\\p{L}])bot(?![\\p{L}])", RegexOption.IGNORE_CASE)
+
+    /**
+     * Системный промпт под запрос: база плюс каркас только по теме (aiogram 3, pyTelegramBotAPI, модуль Hikka/Heroku),
+     * чтобы на окне 2048 не тратить место впустую. [userText] — запрос и/или код, по ним ищутся ключевые слова.
+     * [prose] = false для задач «только код» (правки, генерация): правило о пояснении после кода не добавляется.
+     */
+    fun systemFor(userText: String, lang: Lang = Lang.TEXT, prose: Boolean = true): String {
+        val base = (SYSTEM_HEAD + (if (prose) PROSE_RULE else "") + SYSTEM_TAIL).trim()
+        if (lang != Lang.PYTHON && lang != Lang.TEXT) return base
+        val t = userText.take(6000)
+        return when {
+            RE_HIKKA.containsMatchIn(t) -> base + "\n" + SCAFFOLD_HIKKA
+            RE_TELEBOT.containsMatchIn(t) -> base + "\n" + SCAFFOLD_TELEBOT
+            RE_AIOGRAM.containsMatchIn(t) -> base + "\n" + SCAFFOLD_AIOGRAM
+            else -> base
+        }
+    }
 
     /** Правила для задач «правки»: только код. Живёт только здесь, в общий SYSTEM не входит. */
     private const val CODE_ONLY =
@@ -39,7 +151,7 @@ object Prompts {
 
     val CHAT: GenSpec = GenSpec(maxTokens = 640, temperature = 0.3f)
     val EDIT: GenSpec = GenSpec(maxTokens = 1024, temperature = 0.1f, topP = 0.85f, topK = 30, repeatPenalty = 1.03f)
-    val EXPLAIN: GenSpec = GenSpec(maxTokens = 512, temperature = 0.2f)
+    val EXPLAIN: GenSpec = GenSpec(maxTokens = 700, temperature = 0.2f)
     val PAGE: GenSpec = GenSpec(maxTokens = 1400, temperature = 0.25f, repeatPenalty = 1.03f)
     /** Спецификация с учётом окна: при окне 2048 генерации страницы нужен больший бюджет на промпт, ответ короче. */
     fun forCtx(spec: GenSpec, nCtx: Int): GenSpec =
@@ -47,6 +159,13 @@ object Prompts {
     const val PAGE_SMALL_CTX_TOKENS = 1100
 
     val FIM: GenSpec = GenSpec(maxTokens = 128, temperature = 0.15f, topP = 0.9f, topK = 20, repeatPenalty = 1.0f)
+
+    /** FIM малой модели (окно 2048, 0.5B): без стопов она дописывает функции и пояснения, поэтому вставка короткая. */
+    val FIM_SMALL: GenSpec = FIM.copy(maxTokens = 48)
+    const val SMALL_CTX = 2048
+    fun fimSpec(nCtx: Int): GenSpec = if (nCtx <= SMALL_CTX) FIM_SMALL else FIM
+    /** Для малой модели вставка обрывается и на пустой строке, и на ограждении кода. */
+    fun fimStops(nCtx: Int): List<String> = if (nCtx <= SMALL_CTX) FIM_STOPS + listOf("\n\n", "```") else FIM_STOPS
 
     const val FIM_MAX_PREFIX = 1500
     const val FIM_MAX_SUFFIX = 500
@@ -98,32 +217,55 @@ object Prompts {
         head + "\n\n" + fenced(lang, limitCode(code, maxChars)) + "\n\n" + tail
 
     fun explain(lang: Lang, code: String, maxChars: Int = MAX_CODE_CHARS): List<Pair<String, String>> = listOf(
-        sys(SYSTEM),
-        usr(task("Объясни, что делает этот код.", lang, code, "Объясни, что делает код выше. Сначала одной фразой суть, затем по шагам, коротко. Укажи возможные проблемы, если они есть.", maxChars))
+        sys(systemFor(code, lang)),
+        usr(task("Объясни, что делает этот код.", lang, code, "Объясни, что делает код выше, по-русски. Не повторяй код и не используй блоки кода и заголовки. Формат: первая строка «Суть: …» одной фразой, затем 3-5 коротких пунктов «- …» по шагам. Весь ответ не длиннее 8 строк.", maxChars))
     )
 
     fun fix(lang: Lang, code: String, error: String? = null): List<Pair<String, String>> {
         val err = if (!error.isNullOrBlank()) " Известная ошибка: $error." else ""
         return listOf(
-            sys(SYSTEM),
+            sys(systemFor(code + " " + (error ?: ""), lang, prose = false)),
             usr(
                 task(
                     "Исправь ошибки в этом коде.", lang, code,
-                    "Найди и исправь ошибки в коде выше (синтаксис, логика, забытые import, неверные имена).$err " +
-                        "Выведи сначала блок с полным исправленным кодом, затем одной строкой «Причины: …» через точку с запятой. Больше ничего не пиши."
+                    "Найди и исправь ошибки в коде выше: синтаксис, границы циклов и индексов (range(1, ...) пропускает первый элемент, <= выходит за массив), " +
+                        "незакрытые теги и скобки, забытые import, неверные имена, устаревший API.$err " +
+                        (if (lang == Lang.PYTHON && RE_AIOGRAM.containsMatchIn(code) && !RE_HIKKA.containsMatchIn(code)) "Если код на aiogram 2, перепиши его на aiogram 3 по эталону из системного сообщения. " else "") +
+                        "Исправление должно быть реальным: исправленный код обязан отличаться от исходного. Имена функций, классов и аргументов не меняй. " +
+                        "Выведи сначала блок с ВЕСЬ исправленным кодом, затем одной строкой «Причины: …» через точку с запятой. Больше ничего не пиши."
                 )
             )
         )
     }
 
     fun optimize(lang: Lang, code: String): List<Pair<String, String>> = listOf(
-        sys(SYSTEM),
-        usr(task("Упрости и оптимизируй этот код.", lang, code, "Упрости и оптимизируй код выше, не меняя его поведения. Сохрани имена публичных функций. $CODE_ONLY"))
+        sys(systemFor(code, lang, prose = false)),
+        usr(
+            task(
+                "Упрости и оптимизируй этот код.", lang, code,
+                "Упрости и оптимизируй код выше, не меняя его поведения: вложенные циклы замени на set, dict, any или генератор, ненужные переменные убери. " +
+                    "Имена функций и аргументов НЕ меняй, верни ВЕСЬ код. $CODE_ONLY"
+            )
+        )
     )
 
+    /** Пример формата для «Добавь комментарии»: вход и выход одним куском (знак комментария зависит от языка). */
+    private fun commentExample(lang: Lang): String = when (lang) {
+        Lang.PYTHON -> "Пример.\nБыло:\nx = 1\nfor i in range(x):\n    print(i)\nСтало:\n# задаём число повторов\nx = 1\n# перебираем числа по очереди\nfor i in range(x):\n    # печатаем текущее число\n    print(i)"
+        Lang.HTML -> "Пример.\nБыло:\n<nav><a href=\"/\">Главная</a></nav>\nСтало:\n<!-- меню сайта -->\n<nav><a href=\"/\">Главная</a></nav>"
+        Lang.CSS -> "Пример.\nБыло:\n.a { color: red; }\nСтало:\n/* красный текст */\n.a { color: red; }"
+        else -> "Пример.\nБыло:\nlet x = 1;\nx++;\nСтало:\n// начальное значение\nlet x = 1;\n// увеличиваем на единицу\nx++;"
+    }
+
     fun comment(lang: Lang, code: String): List<Pair<String, String>> = listOf(
-        sys(SYSTEM),
-        usr(task("Добавь комментарии к этому коду.", lang, code, "Добавь короткие понятные комментарии на русском к коду выше. Сам код не меняй. $CODE_ONLY"))
+        sys(systemFor(code, lang, prose = false)),
+        usr(
+            task(
+                "Добавь комментарии к этому коду.", lang, code,
+                "Добавь комментарии на русском: над КАЖДОЙ логической строкой и каждым блоком кода выше поставь отдельную строку-комментарий, что она делает. " +
+                    "Выведи весь код целиком, включая import и пустые строки. Код не меняй вообще: ни имён, ни строк, ни порядка, только добавляй строки комментариев. Docstring не заменяют комментарии. ${commentExample(lang)}\n$CODE_ONLY"
+            )
+        )
     )
 
     fun tests(lang: Lang, code: String): List<Pair<String, String>> {
@@ -133,7 +275,7 @@ object Prompts {
             else -> "Используй стандартные средства языка."
         }
         return listOf(
-            sys(SYSTEM),
+            sys(systemFor(code, lang, prose = false)),
             usr(task("Напиши тесты для этого кода.", lang, code, "Напиши тесты для кода выше. $how Покрой обычные и граничные случаи. $TESTS_ONLY"))
         )
     }
@@ -157,14 +299,14 @@ object Prompts {
             else -> "один файл на этом языке, полностью готовый к запуску"
         }
         return listOf(
-            sys(SYSTEM),
+            sys(systemFor(description, lang, prose = false)),
             usr("Задача: $description\n\nСделай $what. $CODE_ONLY")
         )
     }
 
     /** Системное сообщение с приложенным файлом для вопросов в чате. */
-    fun withFileContext(name: String, lang: Lang, code: String, maxChars: Int = 4500): String =
-        SYSTEM + "\n\nПользователь открыл файл «" + name + "». Отвечай с учётом его содержимого:\n" + fenced(lang, limitCode(code, maxChars))
+    fun withFileContext(name: String, lang: Lang, code: String, maxChars: Int = 4500, userText: String = ""): String =
+        systemFor(userText + "\n" + code, lang) + "\n\nПользователь открыл файл «" + name + "». Отвечай с учётом его содержимого:\n" + fenced(lang, limitCode(code, maxChars))
 
     /** Шаблон быстрых подсказок чата. */
     fun quickAsk(kind: String): String = when (kind) {
