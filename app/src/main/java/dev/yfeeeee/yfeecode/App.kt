@@ -439,7 +439,6 @@ fun EditorScreen(
     val clip = LocalClipboardManager.current
     val hints = remember(state.text, state.cursor) { Hints.analyze(state.text, state.lang, state.lineIndex) }
     val save = { store.write(state.file, state.text); state.markSaved() }
-    // typing effects (developer: @yfeeeee): created lazily, nothing runs while the setting is off
     // search continues after the current selection, if any
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))

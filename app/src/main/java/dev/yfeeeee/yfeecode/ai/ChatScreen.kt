@@ -117,8 +117,7 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
                         Chip("Модуль Heroku") { input.replaceAll("Напиши модуль для Heroku (Hikka): "); input.fileEnd() }
                     }
                 }
-            }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            } else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(msgs) { i, m ->
                     // живой пузырь только у ответа чата: генерация из редактора его не подменяет
                     val live = AiEngine.generating && m === AiChat.pendingReply
