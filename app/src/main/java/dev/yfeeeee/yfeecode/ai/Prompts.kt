@@ -227,9 +227,10 @@ class HelloMod(loader.Module):
     val FIM_SMALL: GenSpec = FIM.copy(maxTokens = 48)
     const val SMALL_CTX = 2048
     fun fimSpec(nCtx: Int): GenSpec = if (nCtx <= SMALL_CTX) FIM_SMALL else FIM
-    /** Для малой модели вставка обрывается и на ограждении кода (пустая строка: см. [fimBlankStop]). */
-    fun fimStops(nCtx: Int): List<String> = if (nCtx <= SMALL_CTX) FIM_STOPS + "```" else FIM_STOPS
-    /** Малая модель: вставка обрывается и на пустой строке (её ищет AiLogic.cleanFim после ведущих переводов строки, а не нативный стоп). */
+    /** Нативные стопы FIM. Ограждение ``` сюда не входит: ответ может начинаться с ```python, его обрабатывает AiLogic.cleanFim. */
+    @Suppress("UNUSED_PARAMETER")
+    fun fimStops(nCtx: Int): List<String> = FIM_STOPS
+    /** Малая модель: вставка обрывается на закрывающем ограждении и на пустой строке (их ищет AiLogic.cleanFim после ведущих переводов строки, а не нативный стоп). */
     fun fimBlankStop(nCtx: Int): Boolean = nCtx <= SMALL_CTX
 
     const val FIM_MAX_PREFIX = 1500
@@ -243,7 +244,10 @@ class HelloMod(loader.Module):
 
     /** Сколько символов кода влезает в запрос при окне [nCtx] и ответе до spec.maxTokens (код считаем по 3 символа на токен). */
     fun codeCharsFor(nCtx: Int, spec: GenSpec = EDIT): Int =
-        ((nCtx - spec.maxTokens - 64 - PROMPT_OVERHEAD_TOKENS) * 3).coerceAtLeast(300)
+        ((nCtx - spec.maxTokens - 64 - PROMPT_OVERHEAD_TOKENS) * 3 * CODE_CHARS_PERCENT / 100).coerceAtLeast(300)
+
+    /** Запас около 15%: кириллица и символы кода дороже 3 символов на токен, строгая проверка fits в AiEngine не должна срабатывать после прохождения лимита. */
+    const val CODE_CHARS_PERCENT = 85
 
     /** Лимит кода для правки целиком: около 1500 символов при окне 2048 и 3500 при 4096. */
     fun editMaxChars(nCtx: Int): Int = minOf(EDIT_MAX_CHARS, codeCharsFor(nCtx, EDIT))
@@ -360,7 +364,9 @@ class HelloMod(loader.Module):
             Lang.PYTHON -> "один Python-файл, полностью готовый к запуску, с блоком if __name__ == \"__main__\" там, где это уместно; токены и ключи только из os.environ"
             else -> "один файл на этом языке, полностью готовый к запуску"
         }
-        return build(description, lang, false, "Задача: $description\n\nСделай $what. $CODE_ONLY", PAGE, nCtx)
+        // Lang.TEXT просит единый HTML-файл: каркас aiogram ему противоречит, поэтому для него не подмешивается
+        val scaffoldLang = if (lang == Lang.TEXT) Lang.HTML else lang
+        return build(description, scaffoldLang, false, "Задача: $description\n\nСделай $what. $CODE_ONLY", PAGE, nCtx)
     }
 
     /** Сколько символов файла класть в контекст чата при окне [nCtx]. */

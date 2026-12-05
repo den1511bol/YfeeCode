@@ -170,6 +170,14 @@ object AiLogic {
         var s = out
         for (st in stops) { val i = s.indexOf(st); if (i >= 0) s = s.substring(0, i) }
         if (blankStop) {
+            // ответ мог начаться с ограждения (```python): снимаем открывающую строку, обрываем на следующем ограждении
+            val lead0 = s.indexOfFirst { !it.isWhitespace() }
+            if (lead0 >= 0 && s.startsWith("```", lead0)) {
+                val nl = s.indexOf('\n', lead0)
+                s = if (nl < 0) "" else s.substring(nl + 1)
+            }
+            val f = s.indexOf("```")
+            if (f >= 0) s = s.substring(0, f).trimEnd('\n', '\r')
             // пустая строка обрывает вставку, но не ведущие переводы строк самой вставки
             val lead = s.indexOfFirst { it != '\n' && it != '\r' }.let { if (it < 0) s.length else it }
             val i = s.indexOf("\n\n", lead)

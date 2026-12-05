@@ -150,7 +150,8 @@ object AiEngine {
         if (strict && !AiLogic.fits(messages, promptBudget(spec, ctx))) { onDone(AiResult("", false, TOO_BIG)); return }
         submit(ctx, onDone) {
             var attempt = 0
-            var budget = promptBudget(spec)
+            val nc = nCtx // локальная копия: ensureLoaded уже выставил размер окна для этого запроса
+            var budget = (nc - spec.maxTokens - 64).coerceAtLeast(256)
             var result: AiResult? = null
             while (result == null) {
                 val msgs = if (strict) messages else AiLogic.fitLast(AiLogic.trimHistory(messages, budget), budget)
@@ -186,9 +187,10 @@ object AiEngine {
     /** Дописывание кода (FIM) между [prefix] и [suffix]. В AiResult.text только вставка. */
     fun complete(ctx: Context, prefix: String, suffix: String, onDone: (AiResult) -> Unit) {
         submit(ctx, onDone) {
-            val spec = Prompts.fimSpec(nCtx)
-            val stops = Prompts.fimStops(nCtx)
-            val blank = Prompts.fimBlankStop(nCtx)
+            val nc = nCtx // локальная копия: ensureLoaded уже выставил размер окна для этого запроса
+            val spec = Prompts.fimSpec(nc)
+            val stops = Prompts.fimStops(nc)
+            val blank = Prompts.fimBlankStop(nc)
             val sb = StringBuilder()
             var n = 0
             var last = 0L
