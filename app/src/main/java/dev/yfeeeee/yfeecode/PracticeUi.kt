@@ -42,7 +42,6 @@ fun PracticeScreen(p: Practice, prog: Progress, onExit: () -> Unit) {
     var busy by remember(p.id) { mutableStateOf(false) }
     var gained by remember(p.id) { mutableIntStateOf(0) }
     val clip = LocalClipboardManager.current
-    val fxc = rememberTypingFxController()
     val hints = remember(state.text, state.cursor) { Hints.analyze(state.text, state.lang, state.lineIndex) }
 
     BackHandler { onExit() }
@@ -63,8 +62,8 @@ fun PracticeScreen(p: Practice, prog: Progress, onExit: () -> Unit) {
                 hints.forEach { Text("💡 $it", color = Color(0xFFE3B341), fontSize = 11.sp) }
             }
         }
-        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
-            CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fxc.fx else null)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
+            CodeEditor(state, Modifier.fillMaxSize())
         }
         verdict?.let { v ->
             Text(
@@ -89,12 +88,12 @@ fun PracticeScreen(p: Practice, prog: Progress, onExit: () -> Unit) {
             TextButton(onClick = { state.replaceAll(p.starter); verdict = null; sp.edit().remove(p.id).apply() }) { Text("Сбросить", color = Color(0xFFEF4444)) }
         }
         DevKeyboard(
-            onText = { t -> fxc.track(state, fxc.kindOf(t)) { state.insert(t) } },
+            onText = { t -> state.insert(t) },
             onCmd = { c ->
                 when (c) {
-                    Cmd.BACK -> fxc.track(state, FxKind.BACK) { state.backspace() }
-                    Cmd.ENTER -> fxc.track(state, FxKind.ENTER) { state.enter() }
-                    Cmd.TAB -> fxc.track(state, FxKind.KEY) { state.tab() }
+                    Cmd.BACK -> state.backspace()
+                    Cmd.ENTER -> state.enter()
+                    Cmd.TAB -> state.tab()
                     Cmd.LEFT -> state.left()
                     Cmd.RIGHT -> state.right()
                     Cmd.UP -> state.up()

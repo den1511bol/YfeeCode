@@ -234,7 +234,6 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
     // answer field for TYPE exercises: the same editor engine as in practices (indent, auto-close, auto-space)
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
-    val fxc = rememberTypingFxController()
     var round by remember { mutableIntStateOf(0) }
     val ext = when (c.id) { "py", "bots" -> "py"; "js" -> "js"; "html" -> "html"; "css" -> "css"; "cpp" -> "cpp"; "cs" -> "cs"; else -> "txt" }
     // fresh state for each exercise; "find the mistake" exercises start with the broken line
@@ -337,12 +336,11 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
                             }
                         }
                     } else {
-                        TypingFxBox(
-                            fxc,
+                        Box(
                             Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF0D0404), RoundedCornerShape(12.dp))
                                 .border(1.dp, Color(0x55B91C1C), RoundedCornerShape(12.dp))
                         ) {
-                            CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fxc.fx else null)
+                            CodeEditor(state, Modifier.fillMaxSize())
                         }
                     }
                     result?.let { ok ->
@@ -379,24 +377,24 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
                         containerColor = when (result) { true -> Good; false -> Bad; null -> Violet }, contentColor = Color.Black)
                 ) { Text(if (result == null) "Проверить" else "Дальше") }
                 if (ex.kind == Kind.TYPE && result == null) DevKeyboard(
-                    onText = { t -> fxc.track(state, fxc.kindOf(t)) { state.insert(t) } },
+                    onText = { t -> state.insert(t) },
                     onCmd = { cmd ->
                         when (cmd) {
-                            Cmd.BACK -> fxc.track(state, FxKind.BACK) { state.backspace() }
+                            Cmd.BACK -> state.backspace()
                             Cmd.ENTER -> {
                                 // one-line answers: Enter checks; multi-line answers: new line with auto-indent
                                 val multi = ex.answers.any { it.contains('\n') }
-                                if (!multi) { if (state.text.isNotBlank()) { fxc.typed(FxKind.ENTER); fxc.fx.spawnAt(null); check() } }
-                                else fxc.track(state, FxKind.ENTER) { state.enter() }
+                                if (!multi) { if (state.text.isNotBlank()) check() }
+                                else state.enter()
                             }
-                            Cmd.TAB -> fxc.track(state, FxKind.KEY) { state.tab() }
+                            Cmd.TAB -> state.tab()
                             Cmd.LEFT -> state.left()
                             Cmd.RIGHT -> state.right()
                             Cmd.UP -> state.up()
                             Cmd.DOWN -> state.down()
                             Cmd.HOME -> state.home()
                             Cmd.END -> state.end()
-                            Cmd.PASTE -> clip.getText()?.text?.let { p -> fxc.track(state, FxKind.KEY) { state.insert(p) } }
+                            Cmd.PASTE -> clip.getText()?.text?.let { p -> state.insert(p) }
                             else -> {}
                         }
                     }

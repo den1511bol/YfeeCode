@@ -165,7 +165,6 @@ fun LinuxScreen(store: FileStore) {
         }
         return
     }
-    val fxc = rememberTypingFxController()
     val hScroll = rememberScrollState()
     val hScope = rememberCoroutineScope()
     val viewPx = remember { mutableIntStateOf(600) }
@@ -206,7 +205,7 @@ fun LinuxScreen(store: FileStore) {
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth(), shake = false) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxSize().pointerInput(hScroll) {
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
@@ -381,7 +380,6 @@ fun LinuxScreen(store: FileStore) {
                         sess.write("\u001b[C"); LinuxTerm.pending.setLength(LinuxTerm.pending.length - 1)
                     }
                     else sess.write(t)
-                    fxc.typed(fxc.kindOf(t))
                     followKick.intValue++
                 }
             },
@@ -405,12 +403,6 @@ fun LinuxScreen(store: FileStore) {
                     }
                 }
                 if (sess != null) followKick.intValue++
-                if (sess != null) when (c) {
-                    Cmd.BACK -> fxc.typed(FxKind.BACK)
-                    Cmd.ENTER -> fxc.typed(FxKind.ENTER)
-                    Cmd.TAB -> fxc.typed(FxKind.KEY)
-                    else -> {}
-                }
             }
         )
         }
