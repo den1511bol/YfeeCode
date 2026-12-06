@@ -68,7 +68,7 @@ fun gamesLessons2(): List<Lesson> = listOf(
         gap("Дополни: создай карту", "tm = ___(LEVEL, tile=48)", "TileMap", "Camera|Group"),
         gap("Дополни: камера следует за героем", "cam.___(px, py, dt)", "follow", "apply|shake"),
         gap("Дополни: найди монеты и сотри их с карты", "coins = tm.___(\"o\")", "take", "draw|find2"),
-        fix("Исправь: размер клетки это именованный параметр tile", "self.tm = TileMap(tile=48)", "self.tm = TileMap(LEVEL, tile=48)"),
+        fix("Исправь: TileMap получает карту LEVEL, затем размер клетки tile", "self.tm = TileMap(tile=48)", "self.tm = TileMap(LEVEL, tile=48)"),
         fix("Исправь: камеру нужно обновлять вызовом", "self.cam.update", "self.cam.update(dt)"),
         build("Нарисуй карту с камерой", "self.tm.draw|(|surf|,|self.cam|)", "take|follow"),
         build("Веди камеру за героем", "self.cam.follow|(|self.px|,|self.py|,|dt|)", "draw|apply"),

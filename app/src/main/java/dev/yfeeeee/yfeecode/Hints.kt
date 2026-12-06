@@ -89,8 +89,8 @@ object Hints {
             if (Regex("""\btime\.sleep\(""").containsMatchIn(code))
                 out += "pgame: не используй sleep, считай время через dt в update или Scene.after"
         }
-        if (code.contains("display.set_mode")) {
-            if (!Regex("""pygame\.init\(|display\.init\(""").containsMatchIn(code))
+        if (Regex("""\bset_mode\(""").containsMatchIn(code)) {
+            if (!Regex("""\binit\(""").containsMatchIn(code))
                 out += "pygame: нет pygame.init() до set_mode (video system not initialized)"
             if (!code.contains("display.flip") && !code.contains("display.update"))
                 out += "pygame: нет pygame.display.flip() в цикле, экран не обновится"

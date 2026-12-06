@@ -12,6 +12,22 @@ object PgDocs {
     fun used(text: String): Boolean = text.length < 400_000 && importRe.containsMatchIn(text)
     fun usesPgame(text: String): Boolean = text.length < 400_000 && pgameRe.containsMatchIn(text)
 
+    private val aliasRe = Regex("""(?m)^[ \t]*import[ \t]+(pygame|pgame)[ \t]+as[ \t]+(\w+)""")
+
+    /** Реальное имя модуля для объекта слева от точки с учётом «import pygame as pg». */
+    private fun realName(obj: String, text: String): String =
+        aliasRe.findAll(text).firstOrNull { it.groupValues[2] == obj }?.groupValues?.get(1) ?: obj
+
+    /** Подсказки членов для obj. owner: слово перед obj (в «pygame.time.» owner = pygame), пустая строка если его нет.
+     *  pgame-члены (self, game, pgame) только в файлах с импортом pgame; time без pygame. перед ним не трогаем. */
+    fun lookup(obj: String, owner: String, text: String): List<Pair<String, String>>? {
+        if (!used(text)) return null
+        val key = realName(obj, text)
+        if ((key == "game" || key == "self" || key == "pgame") && !usesPgame(text)) return null
+        if (key == "time" && realName(owner, text) != "pygame") return null
+        return members[key]
+    }
+
     private fun d(vararg s: String): List<Pair<String, String>> = s.map { it.substringBefore('|') to it.substringAfter('|') }
 
     /** Имена pgame для «from pgame import ...» и для слов в файле. */
@@ -66,6 +82,7 @@ object PgDocs {
         "surf" to d("fill|залить цветом", "blit|нарисовать Surface", "get_rect|прямоугольник", "get_width|ширина", "get_height|высота"),
         "rect" to d("colliderect|пересекается с Rect", "collidepoint|точка внутри", "move|сдвинутая копия", "inflate|изменить размер", "clip|пересечение", "center|центр",
             "x|левый край", "y|верх", "w|ширина", "h|высота", "left|левый край", "right|правый край", "top|верх", "bottom|низ"),
+        "pgame" to names,
         "game" to gameMembers,
         "self" to sceneMembers
     )

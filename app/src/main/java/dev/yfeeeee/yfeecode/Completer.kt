@@ -241,9 +241,12 @@ object Completer {
             val obj = text.substring(j, i - 1)
             val hit = members[obj]?.filter { it.startsWith(prefix, ignoreCase = true) && it != prefix }
             // pygame / pgame (PgDocs): имя и описание по-русски; только если в файле есть import pygame или pgame
-            val pg = if (PgDocs.used(text)) PgDocs.members[obj]?.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix } else null
+            var k = j - 1
+            if (j > 0 && text[j - 1] == '.') { while (k > 0 && (text[k - 1].isLetterOrDigit() || text[k - 1] == '_')) k-- }
+            val owner = if (j > 1 && text[j - 1] == '.') text.substring(k, j - 1) else ""
+            val pg = PgDocs.lookup(obj, owner, text)?.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix } else null
             if (!pg.isNullOrEmpty() || !hit.isNullOrEmpty())
-                return (pg.orEmpty().map { Suggestion(it.first + " — " + it.second, it.first) } + hit.orEmpty().map { Suggestion(it, it) }).take(7)
+                return (pg.orEmpty().map { Suggestion(it.first + " — " + it.second, it.first) } + hit.orEmpty().map { Suggestion(it, it) }).take(14)
         }
         if (lang == Lang.PYTHON) {
             val lineStart0 = text.lastIndexOf('\n', i - 1) + 1
