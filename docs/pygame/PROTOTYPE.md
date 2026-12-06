@@ -2,8 +2,10 @@
 
 Разработчик: @yfeeeee · ветка `feat/pygame-proto` · основа: [RESEARCH.md](RESEARCH.md) (вариант B: процесс `:pygame`).
 
-**По умолчанию выключено.** Без `-PyfeePygame=true` модуль `:pygame` не входит в сборку, колесо не ставится, `BuildConfig.PYGAME = false`,
-кнопки в настройках нет. Редактор, `BotService`, запуск ботов, ИИ и обычный запуск Python не менялись.
+> Статус: прототип проверен на телефоне и стал основной функцией (ветка `feat/pygame-main`): модуль входит в обычную сборку, запуск из
+> редактора (▶ на файле с `import pygame`) и Live Preview описаны в README. Ниже сохранено описание прототипа; про флаги: по умолчанию
+> `:pygame` включён, если есть колесо и нативные файлы (иначе пропускается с предупреждением), `-PyfeePygame=false` выключает,
+> `-PyfeePygameProto=true` даёт пробный APK рядом с рабочим (applicationId `.pgproto`, название «YfeeCode pg»; только `pygame-proto.yml`).
 
 ## Как включить
 1. CI: Actions → «Pygame prototype» → Run workflow, либо push в `feat/pygame-proto` с правками в `pygame/**`, `tools/pygame/**`,
