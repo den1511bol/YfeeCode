@@ -40,7 +40,7 @@ def patch(text):
     for needle in (ANDROID_ERROR, BASES_OLD, ANCHOR):
         if needle not in text:
             raise SystemExit("meson.build does not match pygame-ce 2.5.8, expected text not found:\n" + needle)
-    text = text.replace(ANDROID_ERROR, "    # android: patched by YfeeCode (@yfeeeee)", 1)
+    text = text.replace(ANDROID_ERROR, "    # android: patched by YfeeCode (@yfeeeee): extension modules need libpython (cross builds ignore env LDFLAGS)\n    add_project_link_arguments('-lpython3.13', language: 'c')", 1)
     text = text.replace(BASES_OLD, BASES_NEW, 1)
     fix = "\n" + MARK + ": disabled features must be not-found\n"
     for var, opt in FEATURES:
