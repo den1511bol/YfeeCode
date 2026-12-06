@@ -13,6 +13,9 @@ object Settings {
     var accent by mutableIntStateOf(0)
     var autoUpdate by mutableStateOf(true)
     var autoSpace by mutableStateOf(true)
+    /** Live Preview of pygame files (off by default) and its pause after the last edit, seconds (3..120). Developer: @yfeeeee */
+    var livePreview by mutableStateOf(false)
+    var liveInterval by mutableIntStateOf(LivePreview.DEFAULT_SEC)
     /** Terminal color scheme: 0 red-black, 1 green, 2 light. Developer: @yfeeeee */
     var termTheme by mutableIntStateOf(0)
     val termBg get() = androidx.compose.ui.graphics.Color(longArrayOf(0xFF0D0404, 0xFF04100A, 0xFFF6F1F1)[termTheme.coerceIn(0, 2)])
@@ -28,10 +31,13 @@ object Settings {
         autoUpdate = sp.getBoolean("autoupdate", true)
         autoSpace = sp.getBoolean("autospace", true)
         termTheme = sp.getInt("termtheme", 0).coerceIn(0, 2)
+        livePreview = sp.getBoolean("livepreview", false)
+        liveInterval = LivePreview.coerceInterval(sp.getInt("liveinterval", LivePreview.DEFAULT_SEC))
     }
 
     fun save(ctx: Context) {
         ctx.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
-            .putInt("font", fontSize).putBoolean("pulse", pulse).putInt("accent", accent).putBoolean("autoupdate", autoUpdate).putBoolean("autospace", autoSpace).putInt("termtheme", termTheme).apply()
+            .putInt("font", fontSize).putBoolean("pulse", pulse).putInt("accent", accent).putBoolean("autoupdate", autoUpdate).putBoolean("autospace", autoSpace).putInt("termtheme", termTheme)
+            .putBoolean("livepreview", livePreview).putInt("liveinterval", LivePreview.coerceInterval(liveInterval)).apply()
     }
 }

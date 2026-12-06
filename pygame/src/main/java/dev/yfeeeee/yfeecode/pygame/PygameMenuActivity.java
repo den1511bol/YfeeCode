@@ -28,7 +28,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Experimental entry point (shown only when the app is built with -PyfeePygame=true): lists the demo scripts from assets,
+ * Demo entry point (Settings, Graphics, shown when module :pygame is part of the build): lists the demo scripts from assets,
  * starts one in PygameActivity (process :pygame), stops it (kills the process) and shows the end of the log.
  */
 public class PygameMenuActivity extends Activity {
@@ -57,7 +57,7 @@ public class PygameMenuActivity extends Activity {
         col.setBackgroundColor(Color.rgb(13, 4, 4));
 
         TextView title = new TextView(this);
-        title.setText("Pygame (эксп.)");
+        title.setText("Демо Pygame");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22);
         col.addView(title);
