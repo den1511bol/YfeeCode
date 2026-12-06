@@ -101,6 +101,7 @@ jobs:
           export ANDROID_API_LEVEL="$ANDROID_API"
           export CIBW_PLATFORM=android
           export CIBW_BUILD=cp313-android_arm64_v8a
+          export CIBW_ARCHS=arm64_v8a
           export CIBW_CONFIG_SETTINGS_ANDROID="setup-args=-Dimage=disabled setup-args=-Dmixer=disabled setup-args=-Dfont=disabled setup-args=-Dfreetype=disabled setup-args=-Dmidi=disabled setup-args=-Dstripped=true"
           export CIBW_ENVIRONMENT_ANDROID="YFEE_SDL_PREFIX=\"$sdl_prefix\" LDFLAGS=\"\$LDFLAGS -L$sdl_prefix/lib -Wl,-z,max-page-size=16384\""
           export CIBW_REPAIR_WHEEL_COMMAND_ANDROID=""
