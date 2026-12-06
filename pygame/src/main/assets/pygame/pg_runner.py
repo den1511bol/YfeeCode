@@ -74,11 +74,16 @@ class _Hot:
     def __init__(self, flag_path):
         self.flag = flag_path
         self.ack = os.path.join(os.path.dirname(flag_path), "restart.ack.json")
-        self.pending = None  # dict {"script", "token"} or None; set by the watcher, cleared by the script thread
+        self.pending = None  # dict {"script", "token"} or None; set by the watcher, cleared by the script thread (under self.lock)
         self.tid = None  # ident of the thread that runs the script: only it gets PgRestart
         self.stop = threading.Event()
+        self.lock = threading.Lock()  # guards pending (watcher writes, script thread reads and clears)
+        self.wake = None  # event type that wakes up event.wait(): a custom one, USEREVENT stays free for the user's script
+        # the app deletes the flag before a hard start, so a flag that is already there was written during the launch window (Python was
+        # not ready yet): it is a real restart request and is taken as pending at once (the script from it replaces the launch script)
         d = self.read()
-        self.seen = d.get("token") if d else None  # a flag that already exists at the start is not a restart request
+        self.seen = d.get("token") if d else None
+        self.pending = d
         self.wrapped = False
 
     def read(self):
@@ -91,6 +96,12 @@ class _Hot:
 
     def start(self):
         self.tid = threading.get_ident()
+        try:
+            import pygame
+
+            self.wake = pygame.event.custom_type()
+        except BaseException:
+            self.wake = None
         t = threading.Thread(target=self._watch, name="pg-restart-watch", daemon=True)
         t.start()
 
@@ -98,18 +109,27 @@ class _Hot:
         while not self.stop.wait(self.POLL):
             d = self.read()
             if d and d.get("token") != self.seen:
-                self.seen = d.get("token")
-                self.pending = d
+                with self.lock:
+                    self.seen = d.get("token")
+                    self.pending = d
                 try:  # wakes up pygame.event.wait() (and a blocked event.get loop) so that the wrapper can raise
                     import pygame
 
-                    pygame.event.post(pygame.event.Event(pygame.USEREVENT))
+                    if self.wake is not None:
+                        pygame.event.post(pygame.event.Event(self.wake))
                 except BaseException:
                     pass
 
+    def take(self):
+        """Atomically reads and clears the pending request."""
+        with self.lock:
+            d, self.pending = self.pending, None
+        return d
+
     def check(self):
-        if self.pending is not None and threading.get_ident() == self.tid:
-            raise PgRestart(self.pending.get("token"))
+        p = self.pending
+        if p is not None and threading.get_ident() == self.tid:
+            raise PgRestart(p.get("token"))
 
     def write_ack(self, token, ok):
         tmp = self.ack + ".tmp"
@@ -185,8 +205,7 @@ def _enter_project(script_path):
 
 def _hot_restart(hot, old_script):
     """Called in the script thread after PgRestart: closes the old run and prepares the new one. Returns (script path, healthy)."""
-    d = hot.pending or {}
-    hot.pending = None  # a newer flag arriving from now on stays pending and restarts again at the next call
+    d = hot.take() or {}  # a newer flag arriving from now on stays pending and restarts again at the next call
     token = d.get("token")
     script = d.get("script") or old_script
     print("[restart] " + os.path.basename(script))
@@ -204,6 +223,13 @@ def _hot_restart(hot, old_script):
         _enter_project(script)
         # the video system must come up again in this process (SDL window of the activity); if not, the app falls back to a hard restart
         pygame.display.init()
+        # a trial window + one frame: display.init() alone can succeed while the SDL window of the activity is gone (then the script's
+        # own set_mode would fail and nobody would notice); the script creates its window again right after
+        if os.environ.get("SDL_VIDEODRIVER") != "dummy" and hasattr(sys, "getandroidapilevel"):
+            pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            pygame.display.set_mode((64, 64))
+        pygame.display.flip()
         healthy = True
     except BaseException:
         traceback.print_exc()
@@ -307,10 +333,12 @@ def run(script_path, log_path, flag_path=None):
         if flag_path:
             try:
                 hot = _Hot(flag_path)
-                hot.start()
                 hot.install()
+                hot.start()
             except BaseException:
                 traceback.print_exc()
+                if hot is not None:
+                    hot.stop.set()  # a half-started watcher must not outlive a failed setup; hard path stays available
                 hot = None
         while True:
             try:

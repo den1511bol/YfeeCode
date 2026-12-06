@@ -311,6 +311,11 @@ fun main() {
         now = 1000; p.onTextChanged("a"); p.onTextChanged("b"); now += 4000
         check("tick runs, nested runNow is refused", p.tick() == LP.Result.STARTED && inner == LP.Result.WAITING && h.starts == 1)
         val h2 = FakeHost(); val p2 = lp(h2)
+        // acquired/released wrap the run (and only a run that got the slot), released even on a syntax error
+        val h3 = FakeHost(); val p3 = lp(h3); val log = ArrayList<String>()
+        p3.runNow("x", { log.add("a") }, { log.add("r") })
+        p3.runNow("(", { log.add("a") }, { log.add("r") })
+        check("runNow acquired/released around each run", log == listOf("a", "r", "a", "r"))
         check("runNow after tick works", p2.runNow("x") == LP.Result.STARTED && p2.runNow("y") == LP.Result.STARTED && h2.starts == 2)
     }
 

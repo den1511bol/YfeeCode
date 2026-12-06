@@ -413,6 +413,56 @@ def check_hot_restart():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def check_hot_early_flag():
+    step("hot restart: a flag written in the launch window is not lost; the user's USEREVENT stays free")
+    tmp = tempfile.mkdtemp(prefix="pghot2-")
+    proc = None
+    try:
+        def put(name, text):
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
+                f.write(text)
+            return os.path.join(tmp, name)
+
+        put("helper.py", "VALUE = 1\n")
+        a = put("a.py", "NAME = 'A'\n" + HOT_LOOP)
+        b = put("b.py", "NAME = 'B'\n" + HOT_LOOP)
+        log = os.path.join(tmp, "pg.log")
+        flag = os.path.join(tmp, "restart.json")
+        ack = os.path.join(tmp, "restart.ack.json")
+        with open(flag, "w", encoding="utf-8") as f:  # exists before pg_runner starts, as when the app edits during the launch
+            json.dump({"script": b, "token": "early"}, f)
+        env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
+        proc = subprocess.Popen([sys.executable, "-I", "-c", HOT_CHILD, ASSETS, a, log, flag], env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def text():
+            return open(log, encoding="utf-8").read() if os.path.exists(log) else ""
+
+        def acked():
+            try:
+                with open(ack, encoding="utf-8") as f:
+                    d = json.load(f)
+                return d.get("token") == "early" and d.get("ok") is True
+            except (OSError, ValueError):
+                return False
+        ok1 = _wait(acked, 10)
+        ok2 = _wait(lambda: "[B-start]" in text(), 5)
+        print("%-52s %s" % ("early flag acknowledged (ok=true, trial window)", "ok" if ok1 else "FAIL"))
+        print("%-52s %s" % ("script from the early flag runs", "ok" if ok2 else "FAIL"))
+        if not (ok1 and ok2):
+            print(text()[-600:])
+        return ok1 and ok2
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.kill()
+        if proc is not None:
+            try:
+                proc.communicate(timeout=5)
+            except Exception:
+                pass
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 # Child for the resize check: a demo runs through pg_runner; at frame 30 the window is resized (what PiP / split screen do), at 50 again.
 RESIZE_CHILD = r"""
 import os, sys
@@ -490,6 +540,7 @@ def main():
     results.append(check_demos())
     results.append(check_crash())
     results.append(check_hot_restart())
+    results.append(check_hot_early_flag())
     results.append(check_resize())
     if not a.no_gamedev:
         results.append(check_gamedev())

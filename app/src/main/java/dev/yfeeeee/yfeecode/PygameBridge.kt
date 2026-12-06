@@ -124,11 +124,14 @@ object PygameBridge {
                     .putExtra("log", logFile(app).absolutePath)
                     .putExtra("libdir", root(app).absolutePath)
                     .putExtra("mode", if (pip) "pip" else "normal")
-                    .putExtra("flag", flagFile(app).absolutePath)
                     // CLEAR_TASK: a new run never resumes the old task of the pygame affinity (that would bring the old window back)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
                         (if (adjacent && !pip) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0))
+                // the restart flag (in-process restarts) only exists for PiP runs; a normal window never watches it
+                if (pip) i.putExtra("flag", flagFile(app).absolutePath)
                 app.startActivity(i)
+                // set before Python is ready on purpose: an edit in the launch window is written to restart.json and pg_runner takes an
+                // already existing flag as a pending restart as soon as it starts (the app deleted the old flag before this launch)
                 pipProcess = pip
                 onDone(null)
             } catch (t: Throwable) {

@@ -7,8 +7,8 @@ package dev.yfeeeee.yfeecode
  * Rules:
  *  - debounce: every edit resets the timer, the preview is restarted only after [intervalSec] seconds without edits;
  *  - the text is compared by hash with the text of the last run: no restart if it has not changed (an edit and its undo cost nothing);
- *  - there is no queue of restarts: only the latest text matters (one "pending" slot); the host keeps one process and a restart
- *    is kill + start of a new one;
+ *  - there is no queue of restarts: only the latest text matters (one "pending" slot); the host keeps one process; a restart is
+ *    an in-place script replacement in a running PiP process (PygameBridge hot restart) or, when that is not possible, kill + start;
  *  - the preview [Mode] decides how it is shown: PIP (small corner window over the editor, default), SPLIT (split screen) or MANUAL
  *    (banner only); [autoLaunchAllowed] says whether the timer may start the window by itself. Without a place where the window does not
  *    take the screen away from the editor the timer never starts or restarts it: it only shows the OFFER banner, the start happens on
@@ -129,17 +129,18 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
     }
 
     /** Manual run (the play button or the banner): ignores the switch and the pause, but checks the syntax first. */
-    fun runNow(text: String): Result {
+    fun runNow(text: String, acquired: () -> Unit = {}, released: () -> Unit = {}): Result {
         val h = hash(text)
         // not in parallel with tick() (or another runNow): WAITING = busy, try again
         val busy = synchronized(this) { if (ticking) true else { ticking = true; false } }
         if (busy) return Result.WAITING
         try {
+            acquired() // the slot is ours: a one-run host flag set here cannot be seen by a tick() that is not running
             val err = host.syntaxError(text)
             if (err != null) return recordSyntax(h, err)
             return finishStart(text, h)
         } finally {
-            synchronized(this) { ticking = false }
+            try { released() } finally { synchronized(this) { ticking = false } }
         }
     }
 

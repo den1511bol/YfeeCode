@@ -43,6 +43,8 @@ public class PygameActivity extends SDLActivity {
     private static volatile int sPipState = 0;
 
     private boolean mPip = false;        // started in PiP mode
+    private boolean mStarted = false;    // between onStart and onStop (Activity has no getLifecycle here: no androidx in this module)
+    private boolean mPipSeen = false;    // PiP mode really started at least once (only then "leaving it" can mean "closed")
     private boolean mPipTried = false;   // entering PiP is tried once per start (when it fails the window stays full screen)
 
     @Override
@@ -100,11 +102,26 @@ public class PygameActivity extends SDLActivity {
         }
     }
 
+    @Override
+    protected void onStart() {
+        mStarted = true;
+        super.onStart();
+    }
+
+    @Override
+    protected void onStop() {
+        mStarted = false;
+        super.onStop();
+    }
+
     /** Enters PiP; any failure (not allowed, no feature, wrong state) leaves the window full screen. */
     private void enterPip() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isFinishing() || isDestroyed()) return;
         try {
-            enterPictureInPictureMode(pipParams());
+            if (!enterPictureInPictureMode(pipParams())) {
+                sPipState = 2;
+                appendLog(sLog, "[pip] система отказала во входе в окошко, остаюсь на весь экран\n");
+            }
         } catch (Throwable t) {
             sPipState = 2;
             appendLog(sLog, "[pip] не удалось войти в окошко, остаюсь на весь экран: " + t + "\n");
@@ -123,7 +140,22 @@ public class PygameActivity extends SDLActivity {
         return b.build();
     }
 
-    /** Frame of the PiP window by the orientation of the game window: 9:16 (portrait) or 16:9 (landscape); inside the system limits 1:2.39..2.39:1. */
+    /** Home / app switch before API 31 (no auto-enter): the preview window shrinks to PiP again. */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (mPip && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            try {
+                if (!isInPictureInPictureMode()) enterPip();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Frame of the PiP window by the orientation of the game window: 9:16 (portrait) or 16:9 (landscape); inside the system limits 1:2.39..2.39:1.
+     * The manifest locks the activity to portrait, so today only the 9:16 branch runs; the 16:9 branch is kept correct for the day the lock goes.
+     */
     private Rational pipAspect() {
         int w = 0, h = 0;
         try {
@@ -145,20 +177,13 @@ public class PygameActivity extends SDLActivity {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) sPipState = 2;
         appendLog(sLog, "[pip] " + (isInPictureInPictureMode ? "окошко" : "полный экран") + "\n");
-    }
-
-    @Override
-    protected void onStop() {
-        // the user closed the PiP window (X): on some versions the activity is only stopped, not finished -> finish it (the process dies in onDestroy)
-        boolean dismissed = false;
-        if (mPip && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                dismissed = isInPictureInPictureMode();
-            } catch (Throwable ignored) {
-            }
+        // PiP left while the activity is no longer started = the user closed the window (X). A screen lock keeps the PiP mode and
+        // only stops the activity (no mode change), so it never gets here and the game process stays alive.
+        if (!isInPictureInPictureMode && mPip && mPipSeen
+                && !mStarted) {
+            finish();
         }
-        super.onStop();
-        if (dismissed) finish();
+        if (isInPictureInPictureMode) mPipSeen = true;
     }
 
     // Back is handled by SDLActivity.onBackPressed: it honours the hint SDL_ANDROID_TRAP_BACK_BUTTON (off by default,
