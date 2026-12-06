@@ -16,6 +16,7 @@ int main(int argc, char *argv[])
     jobject activity = (jobject)SDL_AndroidGetActivity();
     if (env == NULL || activity == NULL || argc < 2) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "no JNIEnv/activity or script argument (argc=%d)", argc);
+        if (env != NULL && activity != NULL) (*env)->DeleteLocalRef(env, activity);
         return 1;
     }
     /* GetObjectClass: FindClass on a native thread would not see application classes */
@@ -24,17 +25,26 @@ int main(int argc, char *argv[])
     if (run == NULL) {
         (*env)->ExceptionClear(env);
         __android_log_print(ANDROID_LOG_ERROR, TAG, "PygameActivity.runPython not found");
+        (*env)->DeleteLocalRef(env, cls);
+        (*env)->DeleteLocalRef(env, activity);
         return 2;
     }
     jstring script = (*env)->NewStringUTF(env, argv[1]);
-    (*env)->CallStaticVoidMethod(env, cls, run, script);
-    if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionDescribe(env);
+    int rc = 0;
+    if (script == NULL) {
         (*env)->ExceptionClear(env);
-        return 3;
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "NewStringUTF failed");
+        rc = 4;
+    } else {
+        (*env)->CallStaticVoidMethod(env, cls, run, script);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+            rc = 3;
+        }
+        (*env)->DeleteLocalRef(env, script);
     }
-    (*env)->DeleteLocalRef(env, script);
     (*env)->DeleteLocalRef(env, cls);
     (*env)->DeleteLocalRef(env, activity);
-    return 0;
+    return rc;
 }

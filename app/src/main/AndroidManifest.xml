@@ -19,7 +19,7 @@
         android:name="com.chaquo.python.android.PyApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="𝒴𝒻𝑒𝑒𝒞𝑜𝒹𝑒"
+        android:label="${appLabel}"
         android:theme="@style/Theme.YfeeCode"
         android:usesCleartextTraffic="true">
 

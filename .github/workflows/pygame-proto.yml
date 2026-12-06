@@ -1,11 +1,20 @@
 # YfeeCode pygame prototype — developer: @yfeeeee
-# Experimental, manual only. Builds SDL2 + libyfeepg + the pygame-ce wheel for Android and a debug APK with -PyfeePygame=true.
+# Experimental. Runs by hand (workflow_dispatch) and on a push to feat/pygame-proto that touches the prototype. Builds SDL2 + libyfeepg + the pygame-ce wheel for Android and a debug APK with -PyfeePygame=true.
 # Nothing is published: no release, no apk branch, no preview. The result is a workflow artifact only.
 # The APK is signed with the runner's own debug key (no repository secrets are used), so it never installs over the real app.
 name: Pygame prototype
 
 on:
   workflow_dispatch:
+  # the file is not in the default branch yet, so a manual dispatch through the API may not find it: a push starts it
+  push:
+    branches: [feat/pygame-proto]
+    paths:
+      - "pygame/**"
+      - "tools/pygame/**"
+      - ".github/workflows/pygame-proto.yml"
+      - "app/build.gradle.kts"
+      - "settings.gradle.kts"
 
 permissions:
   contents: read
@@ -23,6 +32,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -64,7 +75,7 @@ jobs:
 
       # SDL2 from the official release tarball (arm64-v8a, API 26) + its Java classes + libyfeepg.so + readelf checks
       - name: Build SDL2 and libyfeepg
-        run: tools/pygame/build_native.sh
+        run: bash tools/pygame/build_native.sh
 
       # pygame-ce from the PyPI sdist, patched meson.build, cibuildwheel (android). libSDL2.so is NOT put into the wheel:
       # the process must have exactly one copy, the one loaded by SDLActivity (jniLibs)
@@ -83,7 +94,7 @@ jobs:
           with tarfile.open("build/pygame-sdist/sdist.tar.gz") as t:
               t.extractall("build/pygame-sdist", filter="data")
           PY
-          src="$(ls -d build/pygame-sdist/pygame*/ | head -1)"
+          src="$(ls -d build/pygame-sdist/pygame*/ | sed -n 1p)"
           python tools/pygame/patch_pygame_meson.py "$src/meson.build"
           python -m pip install "cibuildwheel==$CIBUILDWHEEL_VERSION" wheel
           export YFEE_SDL_PREFIX="$sdl_prefix"
@@ -91,16 +102,16 @@ jobs:
           export CIBW_PLATFORM=android
           export CIBW_BUILD=cp313-android_arm64_v8a
           export CIBW_CONFIG_SETTINGS_ANDROID="setup-args=-Dimage=disabled setup-args=-Dmixer=disabled setup-args=-Dfont=disabled setup-args=-Dfreetype=disabled setup-args=-Dmidi=disabled setup-args=-Dstripped=true"
-          export CIBW_ENVIRONMENT_ANDROID="YFEE_SDL_PREFIX=\"$sdl_prefix\" CFLAGS=\"-I$sdl_prefix/include/SDL2\" LDFLAGS=\"-L$sdl_prefix/lib -Wl,-z,max-page-size=16384\""
+          export CIBW_ENVIRONMENT_ANDROID="YFEE_SDL_PREFIX=\"$sdl_prefix\" LDFLAGS=\"\$LDFLAGS -L$sdl_prefix/lib -Wl,-z,max-page-size=16384\""
           export CIBW_REPAIR_WHEEL_COMMAND_ANDROID=""
           export CIBW_TEST_COMMAND_ANDROID=""
           python -m cibuildwheel --output-dir build/wheelhouse "$src"
           ls -l build/wheelhouse
-          whl="$(ls build/wheelhouse/pygame_ce-*.whl | head -1)"
+          whl="$(ls build/wheelhouse/pygame_ce-*.whl | sed -n 1p)"
           # Chaquopy asks pip for the platform android_26_arm64_v8a: make the tag match exactly
           case "$whl" in
             *android_${ANDROID_API}_arm64_v8a.whl) ;;
-            *) python -m wheel tags --platform-tag "android_${ANDROID_API}_arm64_v8a" --remove "$whl"; whl="$(ls build/wheelhouse/pygame_ce-*.whl | head -1)" ;;
+            *) python -m wheel tags --platform-tag "android_${ANDROID_API}_arm64_v8a" --remove "$whl"; whl="$(ls build/wheelhouse/pygame_ce-*.whl | sed -n 1p)" ;;
           esac
           mkdir -p app/wheels
           cp "$whl" app/wheels/
@@ -109,20 +120,24 @@ jobs:
       - name: Check the wheel
         run: |
           set -euo pipefail
-          whl="$(ls app/wheels/pygame_ce-*.whl | head -1)"
-          unzip -l "$whl" | grep -E '\.so$' | head -50
-          if unzip -l "$whl" | grep -qE 'libSDL2|\.libs/'; then
+          whl="$(ls app/wheels/pygame_ce-*.whl | sed -n 1p)"
+          # no `grep -q` / `head` on a pipe: under pipefail they give SIGPIPE (141). Keep the listing in a file and search it.
+          unzip -l "$whl" > "$RUNNER_TEMP/whl.txt"
+          grep -E '\.so$' "$RUNNER_TEMP/whl.txt" || true
+          if grep -qE 'libSDL2|\.libs/' "$RUNNER_TEMP/whl.txt"; then
             echo "::error::the wheel contains its own SDL copy (libSDL2 or a .libs folder); two SDL copies break the window"
             exit 1
           fi
-          readelf="$(ls "$ANDROID_NDK_PINNED"/toolchains/llvm/prebuilt/*/bin/llvm-readelf | head -1)"
+          readelf="$(ls "$ANDROID_NDK_PINNED"/toolchains/llvm/prebuilt/*/bin/llvm-readelf | sed -n 1p)"
           tmp="$(mktemp -d)"
           unzip -q "$whl" 'pygame/*.so' -d "$tmp"
-          base="$(ls "$tmp"/pygame/base*.so | head -1)"
-          "$readelf" -d "$base" | grep -E 'NEEDED|SONAME'
-          "$readelf" -d "$base" | grep -q 'NEEDED.*libSDL2.so' || { echo "::error::pygame.base does not depend on libSDL2.so"; exit 1; }
-          "$readelf" -d "$base" | grep -q 'NEEDED.*libpython3.13.so' || echo "::warning::pygame.base has no libpython3.13.so in NEEDED"
-          "$readelf" -h "$base" | grep -q 'AArch64' || { echo "::error::pygame.base is not an aarch64 library"; exit 1; }
+          base="$(ls "$tmp"/pygame/base*.so | sed -n 1p)"
+          dyn="$("$readelf" -d "$base")"
+          hdr="$("$readelf" -h "$base")"
+          grep -E 'NEEDED|SONAME' <<< "$dyn" || true
+          grep -q 'NEEDED.*libSDL2.so' <<< "$dyn" || { echo "::error::pygame.base does not depend on libSDL2.so"; exit 1; }
+          grep -q 'NEEDED.*libpython3.13.so' <<< "$dyn" || echo "::warning::pygame.base has no libpython3.13.so in NEEDED"
+          grep -q 'AArch64' <<< "$hdr" || { echo "::error::pygame.base is not an aarch64 library"; exit 1; }
 
       - name: Build debug APK with pygame
         run: gradle assembleDebug -PyfeePygame=true --no-daemon --stacktrace
@@ -130,27 +145,28 @@ jobs:
       - name: Check APK contents
         run: |
           set -euo pipefail
-          apk="$(ls app/build/outputs/apk/debug/*.apk | head -1)"
-          libs="$(unzip -l "$apk" | grep 'lib/arm64-v8a/' || true)"
+          apk="$(ls app/build/outputs/apk/debug/*.apk | sed -n 1p)"
+          unzip -l "$apk" > "$RUNNER_TEMP/apk.txt"
+          libs="$(grep 'lib/arm64-v8a/' "$RUNNER_TEMP/apk.txt" || true)"
           echo "$libs"
           missing=""
           for l in libSDL2.so libyfeepg.so; do
-            echo "$libs" | grep -q "/$l\$" || missing="$missing $l"
+            grep -q "/$l\$" <<< "$libs" || missing="$missing $l"
           done
           [ -z "$missing" ] || { echo "::error::Missing in the APK (lib/arm64-v8a):$missing"; exit 1; }
           # exactly one libSDL2 in the whole APK
-          n="$(unzip -l "$apk" | grep -c 'libSDL2' || true)"
+          n="$(grep -c 'libSDL2' "$RUNNER_TEMP/apk.txt" || true)"
           [ "$n" = 1 ] || { echo "::error::expected one libSDL2 in the APK, found $n"; exit 1; }
           # Python demos and runner (assets of the module)
           for f in assets/pygame/pg_runner.py assets/pygame/pgkit.py assets/pygame/demos/01_square.py; do
-            unzip -l "$apk" | grep -q " $f\$" || { echo "::error::Missing in the APK: $f"; exit 1; }
+            grep -q " $f\$" "$RUNNER_TEMP/apk.txt" || { echo "::error::Missing in the APK: $f"; exit 1; }
           done
           # pygame modules: Chaquopy packs wheels into assets/chaquopy/*.imy (zip files); look inside every asset archive
           tmp="$(mktemp -d)"
           unzip -q -o "$apk" 'assets/chaquopy/*' -d "$tmp" || true
           found=""
           for f in $(find "$tmp/assets/chaquopy" -type f 2>/dev/null); do
-            if unzip -l "$f" 2>/dev/null | grep -qE 'pygame/base\.cpython-313.*\.so'; then found="$f"; break; fi
+            if unzip -l "$f" > "$RUNNER_TEMP/inner.txt" 2>/dev/null && grep -qE 'pygame/base\.cpython-313.*\.so' "$RUNNER_TEMP/inner.txt"; then found="$f"; break; fi
           done
           if [ -z "$found" ]; then
             echo "Chaquopy assets:"; find "$tmp/assets/chaquopy" -type f -exec ls -l {} \; 2>/dev/null || true
@@ -158,11 +174,13 @@ jobs:
             exit 1
           fi
           echo "pygame modules found in $found:"
-          unzip -l "$found" | grep -E 'pygame/(base|display|event|draw|transform|_sdl2/touch)[^/]*\.so'
+          unzip -l "$found" > "$RUNNER_TEMP/inner.txt"
+          grep -E 'pygame/(base|display|event|draw|transform|_sdl2/touch)[^/]*\.so' "$RUNNER_TEMP/inner.txt" || true
           # manifest: the activity in its own process (warning only)
           aapt2="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)"
           if [ -n "$aapt2" ]; then
-            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -E 'PygameActivity|:pygame' || echo "::warning::PygameActivity is not in the manifest"
+            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt" || true
+            grep -E 'PygameActivity|:pygame' "$RUNNER_TEMP/manifest.txt" || echo "::warning::PygameActivity is not in the manifest"
           fi
 
       # Artifact only. This workflow never creates a release, a tag or a branch.

@@ -6,9 +6,10 @@
 кнопки в настройках нет. Редактор, `BotService`, запуск ботов, ИИ и обычный запуск Python не менялись.
 
 ## Как включить
-1. CI: Actions → «Pygame prototype» → Run workflow (только ручной запуск, релизы не трогает). Артефакт `YfeeCode-pygame-proto-apk`.
-   APK подписан ключом раннера (секреты не используются), поэтому поверх обычной установки он не встанет: ставить рядом нельзя
-   (тот же applicationId), сначала удалить обычную версию или использовать как отдельное тестовое устройство.
+1. CI: Actions → «Pygame prototype» → Run workflow, либо push в `feat/pygame-proto` с правками в `pygame/**`, `tools/pygame/**`,
+   workflow, `app/build.gradle.kts` или `settings.gradle.kts` (релизы не трогает). Артефакт `YfeeCode-pygame-proto-apk`.
+   Пробный APK имеет другой applicationId (`dev.yfeeeee.yfeecode.pgproto`) и название «YfeeCode pg», подпись ключом раннера:
+   он ставится рядом с рабочим приложением и не заменяет его (данные и настройки у него свои).
 2. Локально (нужен NDK r27c): `ANDROID_NDK_PINNED=<ndk> tools/pygame/build_native.sh`, положить колесо pygame-ce
    (`cp313-android_arm64_v8a`, тег `android_26_arm64_v8a`) в `app/wheels/`, затем `gradle assembleDebug -PyfeePygame=true`.
 3. В приложении: Настройки → «Pygame (эксп.)» → выбрать демо. Назад или «Стоп» закрывает окно, процесс `:pygame` завершается.
@@ -28,3 +29,11 @@
 ## Локальная проверка
 `pip install pygame-ce==2.5.8 && python3 tools/pygame/local_check.py` (`SDL_VIDEODRIVER=dummy` ставится сам; `--sdist` и `--no-patch` для офлайна).
 Демо не используют `pygame.font/mixer/image`: в прототипе они отключены, текст рисует `pgkit.draw_text` (латиница, цифры).
+
+## Жизненный цикл окна
+- `PygameActivity` работает в процессе `:pygame`. Её `onDestroy` завершает процесс (`killProcess`), в том числе при смене конфигурации
+  активности (поворот, плотность, шрифт): окно не пересоздаётся, а закрывается и игра останавливается. Чтобы это случалось реже, в
+  `configChanges` добавлены `density|fontScale` (плюс ориентация, размер экрана, uiMode и др.). Экран зафиксирован в `portrait`.
+- «Назад» обрабатывает `SDLActivity.onBackPressed`: учитывается подсказка `SDL_ANDROID_TRAP_BACK_BUTTON` (по умолчанию выключена, назад закрывает окно).
+- Запуск демо из меню: сначала убивается старый `:pygame`, меню ждёт (до 3 с, шаг 100 мс), пока процесс исчезнет, и только потом вызывает
+  `startActivity` (режим запуска `standard`, без `singleTask`, чтобы не было гонки со старым процессом).

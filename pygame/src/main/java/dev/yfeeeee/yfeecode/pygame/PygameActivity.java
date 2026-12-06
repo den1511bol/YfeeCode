@@ -56,12 +56,8 @@ public class PygameActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
     }
 
-    @Override
-    public void onBackPressed() {
-        // SDL_ANDROID_TRAP_BACK_BUTTON is off by default: back closes the window; Python gets QUIT in onDestroy
-        finish();
-    }
-
+    // Back is handled by SDLActivity.onBackPressed: it honours the hint SDL_ANDROID_TRAP_BACK_BUTTON (off by default,
+    // then back closes the window and Python gets QUIT in onDestroy; if the script sets it, back goes to SDL as a key).
     @Override
     protected void onDestroy() {
         // SDLActivity.onDestroy joins SDLThread; if the script ignores QUIT it would hang: kill the process after a short wait

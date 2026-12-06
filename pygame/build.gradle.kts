@@ -9,7 +9,8 @@ plugins {
 
 val sdlJava = file("sdl-java/org/libsdl/app/SDLActivity.java")
 val sdlLibs = file("src/main/jniLibs/arm64-v8a/libSDL2.so")
-if (!sdlJava.exists() || !sdlLibs.exists()) {
+val pgLib = file("src/main/jniLibs/arm64-v8a/libyfeepg.so")
+if (!sdlJava.exists() || !sdlLibs.exists() || !pgLib.exists()) {
     throw GradleException(":pygame needs SDL2 Java sources and libSDL2.so/libyfeepg.so: run the workflow .github/workflows/pygame-proto.yml (or tools/pygame/build_native.sh)")
 }
 

@@ -16,7 +16,7 @@ WORK="${WORK:-$ROOT/build/pygame-native}"
 SDL_PREFIX="${SDL_PREFIX:-$WORK/sdl-prefix}"
 API=26
 JNI_DIR="$ROOT/pygame/src/main/jniLibs/arm64-v8a"
-TOOLCHAIN="$(ls -d "$NDK"/toolchains/llvm/prebuilt/* | head -1)"
+TOOLCHAIN="$(ls -d "$NDK"/toolchains/llvm/prebuilt/* | sed -n 1p)"
 READELF="$TOOLCHAIN/bin/llvm-readelf"
 
 mkdir -p "$WORK" "$JNI_DIR"
@@ -46,7 +46,7 @@ cmake -S "$src" -B "$WORK/build-sdl" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$SDL_PREFIX"
 cmake --build "$WORK/build-sdl"
 cmake --install "$WORK/build-sdl"
-sdl_so="$(find "$SDL_PREFIX" -name 'libSDL2.so' | head -1)"
+sdl_so="$(find "$SDL_PREFIX" -name 'libSDL2.so' | sed -n 1p)"
 test -n "$sdl_so" || { echo "libSDL2.so was not installed"; find "$SDL_PREFIX" -name '*.so*'; exit 1; }
 cp "$sdl_so" "$JNI_DIR/libSDL2.so"
 # strip: the debug info of SDL is several MB
@@ -60,14 +60,17 @@ cp "$sdl_so" "$JNI_DIR/libSDL2.so"
 "$TOOLCHAIN/bin/llvm-strip" --strip-unneeded "$JNI_DIR/libyfeepg.so"
 
 # 4) checks: SONAME (pygame modules will have exactly this in NEEDED), dependencies, 16 KB alignment
+# grep -q on a pipe under pipefail can give SIGPIPE (141): write the output to a variable first and search in it
 for l in libSDL2.so libyfeepg.so; do
   echo "== $l"
-  "$READELF" -d "$JNI_DIR/$l" | grep -E 'SONAME|NEEDED'
-  "$READELF" -d "$JNI_DIR/$l" | grep -q "SONAME.*\[$l\]" || { echo "::error::unexpected SONAME of $l"; exit 1; }
+  dyn="$("$READELF" -d "$JNI_DIR/$l")"
+  echo "$dyn" | grep -E 'SONAME|NEEDED' || true
+  grep -q "SONAME.*\[$l\]" <<< "$dyn" || { echo "::error::unexpected SONAME of $l"; exit 1; }
   for a in $("$READELF" -lW "$JNI_DIR/$l" | awk '$1=="LOAD"{print $NF}' | sort -u); do
     [ $(( a % 16384 )) -eq 0 ] || { echo "::error::$l: LOAD alignment $a is not a multiple of 0x4000"; exit 1; }
   done
 done
-"$READELF" -Ws --dyn-syms "$JNI_DIR/libyfeepg.so" | grep -q ' SDL_main$' || { echo "::error::SDL_main is not exported by libyfeepg.so"; exit 1; }
+syms="$("$READELF" -Ws --dyn-syms "$JNI_DIR/libyfeepg.so")"
+grep -q ' SDL_main$' <<< "$syms" || { echo "::error::SDL_main is not exported by libyfeepg.so"; exit 1; }
 ls -l "$JNI_DIR"
 echo "SDL_PREFIX=$SDL_PREFIX"

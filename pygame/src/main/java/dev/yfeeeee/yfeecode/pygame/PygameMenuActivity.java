@@ -9,6 +9,8 @@ import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.view.Gravity;
 import android.view.View;
@@ -30,6 +32,7 @@ import java.util.List;
  * starts one in PygameActivity (process :pygame), stops it (kills the process) and shows the end of the log.
  */
 public class PygameMenuActivity extends Activity {
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView logView;
     private File root;
 
@@ -114,13 +117,55 @@ public class PygameMenuActivity extends Activity {
         refreshLog();
     }
 
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
     private File logFile() {
         return new File(root, "pygame.log");
     }
 
-    private void start(File script) {
+    private void start(final File script) {
         try {
             stopPygame();
+            // the killed process must really be gone, otherwise the system may attach the new window to the dying one
+            waitProcessGone(script, 0);
+        } catch (Throwable t) {
+            logView.setText("[error] " + t);
+        }
+    }
+
+    private boolean pygameRunning() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            List<ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
+            if (list == null) return false;
+            for (ActivityManager.RunningAppProcessInfo p : list) {
+                if (p.processName != null && p.processName.endsWith(":pygame")) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** Polls every 100 ms (up to 3 s) until :pygame is gone, then launches the script. */
+    private void waitProcessGone(final File script, final int attempt) {
+        if (attempt < 30 && pygameRunning()) {
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    waitProcessGone(script, attempt + 1);
+                }
+            }, 100);
+            return;
+        }
+        launch(script);
+    }
+
+    private void launch(File script) {
+        try {
             logFile().delete();
             Intent i = new Intent(this, PygameActivity.class);
             i.putExtra(PygameActivity.EXTRA_SCRIPT, script.getAbsolutePath());

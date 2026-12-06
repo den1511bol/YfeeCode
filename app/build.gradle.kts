@@ -38,6 +38,10 @@ android {
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         buildConfigField("String", "GIT_SHA", "\"" + (System.getenv("GITHUB_SHA") ?: "dev") + "\"")
         buildConfigField("boolean", "PYGAME", pygameOn.toString())
+        // Trial APK (-PyfeePygame=true) installs next to the working app: other applicationId (FileProvider authorities use
+        // ${applicationId}, the code uses ctx.packageName) and another launcher label
+        if (pygameOn) applicationIdSuffix = ".pgproto"
+        manifestPlaceholders["appLabel"] = if (pygameOn) "YfeeCode pg" else "𝒴𝒻𝑒𝑒𝒞𝑜𝒹𝑒"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
