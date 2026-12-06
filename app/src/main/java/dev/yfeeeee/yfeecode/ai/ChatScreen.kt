@@ -97,6 +97,7 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
             TextButton(onClick = { AiChat.clear() }, enabled = msgs.isNotEmpty()) { Text("Очистить чат", color = Muted, fontSize = 12.sp) }
         }
         ModelStatusCard()
+        UpgradeOfferHost()
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (msgs.isEmpty()) {
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
@@ -209,10 +210,18 @@ private fun Chip(label: String, on: Boolean = false, onClick: () -> Unit) {
 private fun ModelStatusCard() {
     val ctx = LocalContext.current
     val st = ModelManager.state
-    val warn = remember { AiEngine.memoryWarning(ctx) }
-    val model = remember(AiPrefs.modelId) { AiPrefs.selected(ctx) }
+    val warn = remember(AiPrefs.modelId, st) { AiEngine.memoryWarning(ctx) }
     val busy = st is ModelManager.State.Queued || st is ModelManager.State.WaitingWifi || st is ModelManager.State.Downloading
-    val ready = st is ModelManager.State.Ready
+    // активная модель готова: её состояние не зависит от загрузки другой модели в фоне
+    val ready = remember(st, AiPrefs.modelId) { ModelManager.isReady(ctx) }
+    val active = remember(st, AiPrefs.modelId) { AiPrefs.selected(ctx) }
+    // пока качается/проверяется/упала загрузка другой модели и активной нет, карточка показывает именно её
+    val target = ModelCatalog.byId(ModelManager.targetId)
+    val model = if (!ready && target != null && st !is ModelManager.State.NotDownloaded) target else active
+    var pending by remember { mutableStateOf<ModelInfo?>(null) }
+    var mobileFor by remember { mutableStateOf<ModelInfo?>(null) }
+    DownloadDialog(pending) { pending = null }
+    DownloadDialog(mobileFor, restart = true) { mobileFor = null }
     // availabilityChecked не Compose-состояние: до прогрева библиотеки опрашиваем его сами
     var checked by remember { mutableStateOf(LlamaBridge.availabilityChecked) }
     LaunchedEffect(checked) { while (!checked) { delay(300); checked = LlamaBridge.availabilityChecked } }
@@ -224,7 +233,7 @@ private fun ModelStatusCard() {
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                AiEngine.cancel(); AiEngine.unload(); ModelManager.delete(ctx)
+                AiEngine.cancel(); AiEngine.unload(); ModelManager.delete(ctx, active)
             }) { Text("Удалить", color = Color(0xFFEF4444)) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } }
@@ -232,7 +241,7 @@ private fun ModelStatusCard() {
     if (ready && AiPrefs.enabled && checked && LlamaBridge.available) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                (if (AiEngine.modelLoaded) "● модель в памяти" else "● модель готова") + " · " + model.title,
+                (if (AiEngine.modelLoaded) "● модель в памяти" else "● модель готова") + " · " + active.title,
                 color = Green, fontSize = 11.sp, modifier = Modifier.weight(1f)
             )
             TextButton(
@@ -257,7 +266,7 @@ private fun ModelStatusCard() {
             else -> {
                 Text(model.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Размер: " + (model.sizeBytes / 1048576L) + " МБ. Скачивается один раз, потом работает без интернета.",
+                    "Размер: " + ModelLogic.formatSize(model.sizeBytes) + ". Скачивается один раз, потом работает без интернета. Другие модели: Настройки, ИИ-помощник.",
                     color = Muted, fontSize = 12.sp
                 )
                 if (warn != null) Text("⚠ $warn", color = Color(0xFFE3B341), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
@@ -268,20 +277,20 @@ private fun ModelStatusCard() {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Только Wi-Fi", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("Скачивать только по Wi-Fi", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Switch(checked = AiPrefs.wifiOnly, onCheckedChange = { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) })
                 }
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена", color = Accent) }
-                        // DownloadManager не меняет тип сети на лету: перезапуск с новым «Только Wi-Fi»
-                        if (ModelManager.wifiChangeNeedsRestart(ctx)) TextButton(onClick = {
-                            ModelManager.restartDownload(ctx, model, AiPrefs.wifiOnly)
-                        }) { Text("Перезапустить загрузку", color = Green) }
+                        // загрузка «только Wi-Fi» стоит без Wi-Fi: предлагаем мобильную сеть (после подтверждения, прогресс начнётся заново)
+                        if (st is ModelManager.State.WaitingWifi || ModelManager.wifiChangeNeedsRestart(ctx)) TextButton(onClick = {
+                            mobileFor = model
+                        }) { Text("Wi-Fi нет, скачать по мобильной сети?", color = Green) }
                     }
                 } else if (st !is ModelManager.State.Verifying) {
                     Button(
-                        onClick = { ModelManager.startDownload(ctx, model, AiPrefs.wifiOnly) },
+                        onClick = { pending = model },
                         colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black)
                     ) { Text(if (st is ModelManager.State.Failed) "Повторить загрузку" else "Скачать") }
                 }

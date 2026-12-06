@@ -289,7 +289,7 @@ pygame.quit()
 
     /** System для чата без файла: каркас по теме вопроса (в том числе при открытом веб-файле), если влезает в окно. */
     fun chatSystem(userText: String, lang: Lang, nCtx: Int = 4096): String =
-        systemFor(userText, lang, true, nCtx - CHAT.maxTokens - 64 - CHAT_RESERVE_TOKENS, force = true)
+        systemFor(userText, lang, true, nCtx - forCtx(CHAT, nCtx).maxTokens - 64 - CHAT_RESERVE_TOKENS, force = true)
 
     /** System + user для задачи: каркас подбирается по месту, которое осталось в окне после user-сообщения. */
     private fun build(userText: String, lang: Lang, prose: Boolean, user: String, spec: GenSpec, nCtx: Int): List<Pair<String, String>> {
@@ -309,10 +309,22 @@ pygame.quit()
     val EDIT: GenSpec = GenSpec(maxTokens = 1024, temperature = 0.1f, topP = 0.85f, topK = 30, repeatPenalty = 1.03f)
     val EXPLAIN: GenSpec = GenSpec(maxTokens = 700, temperature = 0.2f)
     val PAGE: GenSpec = GenSpec(maxTokens = 1400, temperature = 0.25f, repeatPenalty = 1.03f)
-    /** Спецификация с учётом окна: при окне 2048 генерации страницы нужен больший бюджет на промпт, ответ короче. */
-    fun forCtx(spec: GenSpec, nCtx: Int): GenSpec =
-        if (spec == PAGE && nCtx <= 2048) spec.copy(maxTokens = PAGE_SMALL_CTX_TOKENS) else spec
+    /**
+     * Спецификация с учётом окна: при окне 2048 генерации страницы нужен больший бюджет на промпт, ответ короче;
+     * при большом окне (6144, модель 7B) ответы длиннее: чат 900, правки 1536, страница 2000 токенов (температуры не меняются).
+     */
+    fun forCtx(spec: GenSpec, nCtx: Int): GenSpec = when {
+        spec == PAGE && nCtx <= SMALL_CTX -> spec.copy(maxTokens = PAGE_SMALL_CTX_TOKENS)
+        nCtx >= LARGE_CTX && spec == PAGE -> spec.copy(maxTokens = PAGE_LARGE_CTX_TOKENS)
+        nCtx >= LARGE_CTX && spec == EDIT -> spec.copy(maxTokens = EDIT_LARGE_CTX_TOKENS)
+        nCtx >= LARGE_CTX && spec == CHAT -> spec.copy(maxTokens = CHAT_LARGE_CTX_TOKENS)
+        else -> spec
+    }
     const val PAGE_SMALL_CTX_TOKENS = 1100
+    const val LARGE_CTX = 6144
+    const val PAGE_LARGE_CTX_TOKENS = 2000
+    const val EDIT_LARGE_CTX_TOKENS = 1536
+    const val CHAT_LARGE_CTX_TOKENS = 900
 
     val FIM: GenSpec = GenSpec(maxTokens = 128, temperature = 0.15f, topP = 0.9f, topK = 20, repeatPenalty = 1.0f)
 
@@ -332,18 +344,20 @@ pygame.quit()
     const val MAX_CODE_CHARS = 5000
     /** Правки целиком (замена выделения или файла) разрешены только для кода короче этого: ответ должен уместиться в лимит токенов. */
     const val EDIT_MAX_CHARS = 3500
+    /** То же при большом окне: ответ до 1536 токенов вмещает около 5000 символов кода. */
+    const val EDIT_MAX_CHARS_LARGE = 5000
     /** Токены на system, инструкции и служебные токены шаблона (запас при расчёте размера кода под окно контекста). */
     const val PROMPT_OVERHEAD_TOKENS = 450
 
     /** Сколько символов кода влезает в запрос при окне [nCtx] и ответе до spec.maxTokens (код считаем по 3 символа на токен). */
     fun codeCharsFor(nCtx: Int, spec: GenSpec = EDIT): Int =
-        ((nCtx - spec.maxTokens - 64 - PROMPT_OVERHEAD_TOKENS) * 3 * CODE_CHARS_PERCENT / 100).coerceAtLeast(300)
+        ((nCtx - forCtx(spec, nCtx).maxTokens - 64 - PROMPT_OVERHEAD_TOKENS) * 3 * CODE_CHARS_PERCENT / 100).coerceAtLeast(300)
 
     /** Запас около 15%: кириллица и символы кода дороже 3 символов на токен, строгая проверка fits в AiEngine не должна срабатывать после прохождения лимита. */
     const val CODE_CHARS_PERCENT = 85
 
     /** Лимит кода для правки целиком: около 1500 символов при окне 2048 и 3500 при 4096. */
-    fun editMaxChars(nCtx: Int): Int = minOf(EDIT_MAX_CHARS, codeCharsFor(nCtx, EDIT))
+    fun editMaxChars(nCtx: Int): Int = minOf(if (nCtx >= LARGE_CTX) EDIT_MAX_CHARS_LARGE else EDIT_MAX_CHARS, codeCharsFor(nCtx, EDIT))
 
     /** Лимит кода для тестов: ответ отдельный, ограничивает только размер запроса. */
     fun testsMaxChars(nCtx: Int): Int = minOf(MAX_CODE_CHARS, codeCharsFor(nCtx, EDIT))
@@ -463,7 +477,7 @@ pygame.quit()
     }
 
     /** Сколько символов файла класть в контекст чата при окне [nCtx]. */
-    fun fileContextChars(nCtx: Int): Int = if (nCtx <= SMALL_CTX) 2000 else 4500
+    fun fileContextChars(nCtx: Int): Int = if (nCtx <= SMALL_CTX) 2000 else if (nCtx >= LARGE_CTX) 7000 else 4500
 
     /**
      * Системное сообщение с приложенным файлом для вопросов в чате. Каркас по теме подмешивается только если после файла
@@ -471,7 +485,7 @@ pygame.quit()
      */
     fun withFileContext(name: String, lang: Lang, code: String, maxChars: Int = 4500, userText: String = "", nCtx: Int = 4096): String {
         val tail = "\n\nПользователь открыл файл «" + name + "». Отвечай с учётом его содержимого:\n" + fenced(lang, limitCode(code, maxChars))
-        val room = nCtx - CHAT.maxTokens - 64 - CHAT_RESERVE_TOKENS - AiLogic.estimateTokens(tail)
+        val room = nCtx - forCtx(CHAT, nCtx).maxTokens - 64 - CHAT_RESERVE_TOKENS - AiLogic.estimateTokens(tail)
         val text = if (lang == Lang.PYTHON || lang == Lang.TEXT) userText + "\n" + code else userText
         return systemFor(text, lang, true, room, force = true) + tail
     }
