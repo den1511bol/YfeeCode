@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "YfeeCode"
 include(":app")
+// Experimental pygame prototype (Developer: @yfeeeee). Off by default: enable with -PyfeePygame=true
+if (providers.gradleProperty("yfeePygame").orNull == "true") include(":pygame")

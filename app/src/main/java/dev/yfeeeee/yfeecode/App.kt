@@ -234,6 +234,12 @@ fun App(
                         TextButton(onClick = { Updater.check(ctx) }, enabled = !Updater.busy) { Text("Проверить") }
                         if (Updater.available) TextButton(onClick = { Updater.downloadAndInstall(ctx) }, enabled = !Updater.busy) { Text("Обновить") }
                     }
+                    // experimental pygame prototype: the button exists only in builds with -PyfeePygame=true (see docs/pygame)
+                    if (BuildConfig.PYGAME) TextButton(onClick = {
+                        try {
+                            ctx.startActivity(android.content.Intent().setClassName(ctx.packageName, "dev.yfeeeee.yfeecode.pygame.PygameMenuActivity"))
+                        } catch (_: Throwable) {}
+                    }) { Text("Pygame (эксп.)") }
                     Text("Цвет акцента", modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Settings.accents.forEachIndexed { i, c ->

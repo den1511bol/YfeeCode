@@ -12,6 +12,15 @@ val llamaCppReady = file("src/main/cpp/llama.cpp/CMakeLists.txt").exists()
 // -PyfeeLlamaStaticArm=true: one plain armv8-a CPU backend instead of runtime-selected variants (fallback, slower)
 val llamaStaticArm = (project.findProperty("yfeeLlamaStaticArm") as String?) == "true"
 
+// Experimental pygame prototype (docs/pygame/RESEARCH.md): -PyfeePygame=true adds module :pygame (SDL2 activity in process
+// :pygame), the pygame-ce wheel from app/wheels (built by .github/workflows/pygame-proto.yml) and BuildConfig.PYGAME.
+// Without the flag nothing changes. Developer: @yfeeeee
+val pygameOn = (project.findProperty("yfeePygame") as String?) == "true"
+val pygameWheel = file("wheels").listFiles { f -> f.name.startsWith("pygame_ce") && f.name.endsWith(".whl") }?.minByOrNull { it.name }
+if (pygameOn && pygameWheel == null) {
+    throw GradleException("-PyfeePygame=true needs the pygame-ce wheel in app/wheels (see .github/workflows/pygame-proto.yml)")
+}
+
 android {
     namespace = "dev.yfeeeee.yfeecode"
     compileSdk = 34
@@ -28,6 +37,7 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         buildConfigField("String", "GIT_SHA", "\"" + (System.getenv("GITHUB_SHA") ?: "dev") + "\"")
+        buildConfigField("boolean", "PYGAME", pygameOn.toString())
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -131,6 +141,7 @@ chaquopy {
             install("propcache")
             install("pyrogram==2.0.106")
             install("pysocks")
+            if (pygameOn) install("wheels/" + pygameWheel!!.name) // pygame-ce built for Android (CI), not stored in git
         }
     }
 }
@@ -146,4 +157,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
+    if (pygameOn) implementation(project(":pygame"))
 }
