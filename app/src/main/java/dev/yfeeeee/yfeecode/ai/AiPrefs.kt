@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** AI assistant prefs live in SharedPreferences "session" (like TypingFxPrefs). */
+/** AI assistant prefs live in SharedPreferences "session". */
 object AiPrefs {
     var enabled by mutableStateOf(true)
     var autoDownload by mutableStateOf(true)

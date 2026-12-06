@@ -36,12 +36,7 @@ import dev.yfeeeee.yfeecode.Cmd
 import dev.yfeeeee.yfeecode.CodeEditor
 import dev.yfeeeee.yfeecode.DevKeyboard
 import dev.yfeeeee.yfeecode.EditorState
-import dev.yfeeeee.yfeecode.FxKind
 import dev.yfeeeee.yfeecode.Lang
-import dev.yfeeeee.yfeecode.TypingFxBox
-import dev.yfeeeee.yfeecode.TypingFxController
-import dev.yfeeeee.yfeecode.TypingFxPrefs
-import dev.yfeeeee.yfeecode.rememberTypingFxController
 import kotlinx.coroutines.delay
 
 private val BgCard = Color(0xFF240B0B)
@@ -59,7 +54,6 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
     val input = remember { AiChat.input(ctx) }
-    val fxc = rememberTypingFxController()
     var showKb by remember { mutableStateOf(true) }
     var note by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -113,9 +107,17 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
                             "Совет: открой файл и включи «📎 файл», тогда помощник видит твой код.",
                         color = Muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp)
                     )
+                    Text("Попробуй:", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip("Объясни этот код") { quick("explain") }
+                        Chip("Найди баг") { quick("fix") }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip("Напиши бота на aiogram") { quick("bot") }
+                        Chip("Модуль Heroku") { input.replaceAll("Напиши модуль для Heroku (Hikka): "); input.fileEnd() }
+                    }
                 }
-            }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            } else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(msgs) { i, m ->
                     // живой пузырь только у ответа чата: генерация из редактора его не подменяет
                     val live = AiEngine.generating && m === AiChat.pendingReply
@@ -136,8 +138,8 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
             Chip("Сделай страницу") { quick("page") }
             Chip("Напиши бота") { quick("bot") }
         }
-        TypingFxBox(fxc, Modifier.fillMaxWidth().height(92.dp).padding(horizontal = 6.dp), shake = false) {
-            CodeEditor(input, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fxc.fx else null)
+        Box(Modifier.fillMaxWidth().height(92.dp).padding(horizontal = 6.dp)) {
+            CodeEditor(input, Modifier.fillMaxSize())
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { showKb = !showKb }) { Text(if (showKb) "⌨ скрыть" else "⌨ клавиатура", color = Muted, fontSize = 12.sp) }
@@ -157,18 +159,18 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
             }
         }
         if (showKb) DevKeyboard(
-            onText = { t -> fxc.track(input, fxc.kindOf(t)) { input.insert(t) } },
-            onCmd = { c -> aiInputCmd(input, c, fxc) { clip.getText()?.text } }
+            onText = { t -> input.insert(t) },
+            onCmd = { c -> aiInputCmd(input, c) { clip.getText()?.text } }
         )
     }
 }
 
 /** Команды экранной клавиатуры для полей ввода ИИ (чат и описание). Developer: @yfeeeee */
-internal fun aiInputCmd(input: EditorState, c: Cmd, fxc: TypingFxController, pasted: () -> String?) {
+internal fun aiInputCmd(input: EditorState, c: Cmd, pasted: () -> String?) {
     when (c) {
-        Cmd.BACK -> fxc.track(input, FxKind.BACK) { input.backspace() }
-        Cmd.ENTER -> fxc.track(input, FxKind.ENTER) { input.enter() }
-        Cmd.TAB -> fxc.track(input, FxKind.KEY) { input.tab() }
+        Cmd.BACK -> input.backspace()
+        Cmd.ENTER -> input.enter()
+        Cmd.TAB -> input.tab()
         Cmd.LEFT -> input.left()
         Cmd.RIGHT -> input.right()
         Cmd.UP -> input.up()
@@ -187,7 +189,7 @@ internal fun aiInputCmd(input: EditorState, c: Cmd, fxc: TypingFxController, pas
                 while (i > 0 && !t[i - 1].isWhitespace() && (t[i - 1].isLetterOrDigit() || t[i - 1] == '_') == wordy) i--
             }
             val n = end - i
-            if (n > 0) fxc.track(input, FxKind.BACK) { repeat(n) { input.backspace() } }
+            if (n > 0) repeat(n) { input.backspace() }
         }
     }
 }

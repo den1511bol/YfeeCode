@@ -28,7 +28,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
         Settings.load(this)
-        TypingFxPrefs.load(this)
         // AI model: init loads AiPrefs (cheap, once); DownloadManager/disk work goes off the main thread,
         // and autoDownloadIfNeeded runs once per process (guarded inside), so rotation does not restart it.
         val appCtx = applicationContext

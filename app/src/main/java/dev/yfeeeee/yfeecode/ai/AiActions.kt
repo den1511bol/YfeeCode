@@ -30,9 +30,6 @@ import androidx.compose.ui.window.DialogProperties
 import dev.yfeeeee.yfeecode.CodeEditor
 import dev.yfeeeee.yfeecode.DevKeyboard
 import dev.yfeeeee.yfeecode.EditorState
-import dev.yfeeeee.yfeecode.TypingFxBox
-import dev.yfeeeee.yfeecode.TypingFxPrefs
-import dev.yfeeeee.yfeecode.rememberTypingFxController
 import dev.yfeeeee.yfeecode.Lang
 import java.io.File
 
@@ -386,20 +383,19 @@ private fun DescribeDialog(onOk: (String) -> Unit, onCancel: () -> Unit) {
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
     val input = remember { EditorState(File(ctx.applicationContext.cacheDir, "ai_describe.txt"), "", autoTag = false).also { it.autoFix = false } }
-    val fxc = rememberTypingFxController()
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF240B0B)).padding(8.dp)) {
             Text("Опиши, что создать (страница, скрипт, бот)", color = Color.White, modifier = Modifier.padding(8.dp))
-            TypingFxBox(fxc, Modifier.fillMaxWidth().height(130.dp), shake = false) {
-                CodeEditor(input, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fxc.fx else null)
+            Box(Modifier.fillMaxWidth().height(130.dp)) {
+                CodeEditor(input, Modifier.fillMaxSize())
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onCancel) { Text("Отмена", color = Color(0xFFEF4444)) }
                 TextButton(onClick = { val t = input.text.trim(); if (t.isNotEmpty()) onOk(t) }) { Text("Создать", color = Color(0xFF4ADE80)) }
             }
             DevKeyboard(
-                onText = { t -> fxc.track(input, fxc.kindOf(t)) { input.insert(t) } },
-                onCmd = { c -> aiInputCmd(input, c, fxc) { clip.getText()?.text } }
+                onText = { t -> input.insert(t) },
+                onCmd = { c -> aiInputCmd(input, c) { clip.getText()?.text } }
             )
         }
     }

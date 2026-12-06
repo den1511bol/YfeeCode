@@ -196,8 +196,6 @@ fun App(
                     }
                     SettingSwitch("Пульсация узоров", Settings.pulse) { Settings.pulse = it }
                     SettingSwitch("Автопробелы вокруг = + - ,", Settings.autoSpace) { Settings.autoSpace = it }
-                    SettingSwitch("Эффекты набора", TypingFxPrefs.enabled) { TypingFxPrefs.enabled = it; TypingFxPrefs.save(ctx) }
-                    SettingSwitch("Звуки набора", TypingFxPrefs.sfx) { TypingFxPrefs.sfx = it; TypingFxPrefs.save(ctx) }
                     LaunchedEffect(Unit) { while (true) { delay(1000); ModelManager.poll(ctx) } }
                     Text("ИИ-помощник", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
                     SettingSwitch("Включить помощника", AiPrefs.enabled) { AiPrefs.enabled = it; AiPrefs.save(ctx) }
@@ -441,10 +439,6 @@ fun EditorScreen(
     val clip = LocalClipboardManager.current
     val hints = remember(state.text, state.cursor) { Hints.analyze(state.text, state.lang, state.lineIndex) }
     val save = { store.write(state.file, state.text); state.markSaved() }
-    // typing effects (developer: @yfeeeee): created lazily, nothing runs while the setting is off
-    val fxc = rememberTypingFxController()
-    val fx = fxc.fx
-    fun typed(kind: FxKind) = fxc.typed(kind)
     // search continues after the current selection, if any
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))
@@ -568,8 +562,8 @@ fun EditorScreen(
                 hints.forEach { Text("💡 $it", color = Color(0xFFE3B341), fontSize = 12.sp) }
             }
         }
-        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
-            CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fx else null)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            CodeEditor(state, Modifier.fillMaxSize())
         }
         AiEditorUi(aiHost, syntaxErr.takeIf { it.isNotEmpty() }?.let { "строка " + it.substringBefore("|") + ": " + it.substringAfter("|") }, onOpenChat)
         val sugg = remember(state.text, state.cursor) { Completer.suggest(state.text, state.cursor, state.lang) }
@@ -593,9 +587,7 @@ fun EditorScreen(
             onText = { t ->
                 if (findOpen) { if (focusRepl) replQ += t else findQ += t }
                 else {
-                    val t0 = state.text; val c0 = state.cursor
                     state.insert(t)
-                    if (state.text != t0 || state.cursor != c0) typed(if (t == " ") FxKind.SPACE else FxKind.KEY)
                 }
             },
             onCmd = { c ->
@@ -609,19 +601,13 @@ fun EditorScreen(
                     if (focusRepl) replQ = nv else findQ = nv
                 } else when (c) {
                     Cmd.BACK -> {
-                        val t0 = state.text; val c0 = state.cursor
                         state.backspace()
-                        if (state.text != t0 || state.cursor != c0) typed(FxKind.BACK)
                     }
                     Cmd.ENTER -> {
-                        val t0 = state.text; val c0 = state.cursor
                         state.enter()
-                        if (state.text != t0 || state.cursor != c0) typed(FxKind.ENTER)
                     }
                     Cmd.TAB -> {
-                        val t0 = state.text; val c0 = state.cursor
                         state.tab()
-                        if (state.text != t0 || state.cursor != c0) typed(FxKind.KEY)
                     }
                     Cmd.LEFT -> state.left()
                     Cmd.RIGHT -> state.right()
@@ -701,7 +687,6 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
     val listState = rememberLazyListState()
     val clip = LocalClipboardManager.current
     var botsOpen by remember { mutableStateOf(false) }
-    val fxc = rememberTypingFxController()
     androidx.compose.runtime.DisposableEffect(term) {
         term.openHook = { f -> onOpen(f.absolutePath, 1) }
         onDispose { term.openHook = null }
@@ -745,7 +730,7 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
             TextButton(onClick = { botsOpen = true }) { Text("Боты", color = Color(0xFFA87F81)) }
             TextButton(onClick = { term.stopAll() }) { Text("■ стоп", color = Color(0xFFF48972)) }
         }
-        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().diamondPattern(Settings.termBg, Color(0x14B91C1C), 32.dp).padding(6.dp), state = listState) {
             items(term.lines) { l ->
                 val light = Settings.termTheme == 2
@@ -789,8 +774,6 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
         )
         DevKeyboard(
             onText = { raw ->
-                val i0 = input
-                val g0 = gap
                 val t = raw.replace("()", "(").replace("[]", "[").replace("{}", "{")
                 val p = caretPos()
                 val before = input.substring(0, p)
@@ -806,10 +789,8 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                     val e = if (term.mode == TermMode.PY && Settings.autoSpace) AutoSpace.apply(before, after, t, Lang.PYTHON) else null
                     input = (if (e != null) before.dropLast(e.del) + e.ins else before + t) + after
                 }
-                if (input != i0 || gap != g0) fxc.typed(if (raw == " ") FxKind.SPACE else FxKind.KEY)
             },
             onCmd = { c ->
-                val i0 = input
                 when (c) {
                     Cmd.BACK -> {
                         val p = caretPos()
@@ -841,8 +822,6 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                     Cmd.PASTE -> clip.getText()?.text?.let { val p = caretPos(); input = input.substring(0, p) + it.replace("\n", " ") + input.substring(p) }
                     else -> {}
                 }
-                val fk = when (c) { Cmd.BACK -> FxKind.BACK; Cmd.ENTER -> FxKind.ENTER; Cmd.TAB, Cmd.PASTE -> FxKind.KEY; else -> null }
-                if (fk != null && (input != i0 || (c == Cmd.ENTER && i0.isNotEmpty()))) fxc.typed(fk)
             }
         )
     }
