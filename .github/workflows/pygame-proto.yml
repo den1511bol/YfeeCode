@@ -184,7 +184,7 @@ jobs:
             grep -E 'PygameActivity|:pygame' "$RUNNER_TEMP/manifest.txt" || echo "::warning::PygameActivity is not in the manifest"
           fi
 
-      # Artifact only. This workflow never creates a release, a tag or a branch.
+      # The APK is always uploaded as an artifact. A test prerelease (tag pygame-proto, never latest/preview) is created only on a manual run (publish job).
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -200,3 +200,29 @@ jobs:
             pygame/src/main/jniLibs/arm64-v8a/*.so
             app/wheels/*.whl
           if-no-files-found: warn
+
+  # Manual runs only (workflow_dispatch): a separate test prerelease so the APK can be installed from a phone.
+  # Own tag, marked as prerelease: the self-updater of the normal app reads "latest" and is not affected.
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: pygame-proto
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: YfeeCode-pygame-proto-apk
+          path: out
+      - name: Publish test prerelease pygame-proto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk="$(find out -name '*.apk' | sed -n 1p)"
+          test -n "$apk"
+          cp "$apk" YfeeCode-pygame.apk
+          notes="Тестовая сборка нативного Pygame (ветка ${GITHUB_REF_NAME}, коммит ${GITHUB_SHA}). Ставится рядом с обычным приложением (YfeeCode pg). Разработчик: @yfeeeee"
+          gh release delete pygame-proto --yes --cleanup-tag || true
+          gh release create pygame-proto YfeeCode-pygame.apk --prerelease --target "$GITHUB_SHA" --title "Pygame (тест)" --notes "$notes"
