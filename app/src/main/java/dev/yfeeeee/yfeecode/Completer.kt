@@ -21,7 +21,7 @@ object Completer {
         Lang.PYTHON to listOf("def", "class", "import", "from", "return", "print", "range", "len", "self", "async", "await",
             "elif", "else", "while", "for", "try", "except", "finally", "with", "lambda", "None", "True", "False", "isinstance",
             "enumerate", "append", "asyncio", "telebot", "aiogram", "loader", "utils", "message", "strings", "pass", "break", "continue",
-            "telethon", "TelegramClient", "events", "NewMessage", "StringSession", "iter_messages", "get_entity", "Button", "run_until_disconnected"),
+            "pygame", "pgame", "telethon", "TelegramClient", "events", "NewMessage", "StringSession", "iter_messages", "get_entity", "Button", "run_until_disconnected"),
         Lang.JS to listOf("function", "const", "let", "var", "return", "console", "async", "await", "fetch", "await", "document",
             "addEventListener", "querySelector", "JSON", "stringify", "Promise", "setTimeout", "length", "push", "forEach", "map", "filter"),
         Lang.HTML to listOf("div", "span", "section", "header", "footer", "button", "input", "form", "script", "style", "class", "href", "src"),
@@ -96,6 +96,13 @@ object Completer {
             "aiofsm" to "from aiogram.fsm.context import FSMContext\nfrom aiogram.fsm.state import State, StatesGroup\n\n\nclass Form(StatesGroup):\n    name = State()\n\n\n@dp.message(Command(\"form\"))\nasync def form_start(message: types.Message, state: FSMContext):\n    await state.set_state(Form.name)\n    await message.answer(\"|Как тебя зовут?\")\n\n\n@dp.message(Form.name)\nasync def form_name(message: types.Message, state: FSMContext):\n    await state.clear()\n    await message.answer(\"Привет, \" + (message.text or \"\"))\n",
             "aiokb" to "from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup\n\nkb = InlineKeyboardMarkup(inline_keyboard=[\n    [InlineKeyboardButton(text=\"|Кнопка\", callback_data=\"btn1\")],\n])\n\n\n@dp.callback_query(lambda c: c.data == \"btn1\")\nasync def on_btn1(call: types.CallbackQuery):\n    await call.answer(\"Нажато\")\n",
             "tgkb" to "from telebot import types\n\nkb = types.InlineKeyboardMarkup()\nkb.add(types.InlineKeyboardButton(\"|Кнопка\", callback_data=\"btn1\"))\nbot.send_message(message.chat.id, \"Выбери:\", reply_markup=kb)\n",
+            "pgame" to "from pgame import Game, Scene, Label\n\n\nclass Main(Scene):\n    bg = (20, 24, 40)\n\n    def on_enter(self):\n        self.add(Label(\"|Привет!\", (270, 120), size=36))\n\n    def update(self, dt):\n        pass\n\n    def draw(self, surf):\n        pass\n\n\nGame(\"Игра\", size=(540, 960)).run(Main())\n",
+            "pgscene" to "class |Level(Scene):\n    def on_enter(self):\n        pass\n\n    def update(self, dt):\n        pass\n\n    def draw(self, surf):\n        pass\n",
+            "pgtouch" to "def on_touch(self, kind, t):\n    if kind == \"down\":\n        |pass\n",
+            "pgswipe" to "def on_swipe(self, direction, t):\n    if direction == \"left\":\n        |pass\n",
+            "pgbtn" to "self.add(Button(\"|Играть\", (170, 600, 200, 70), self.start))\n",
+            "pgsave" to "best = data_get(\"|best\", 0)\nif record(\"best\", score):\n    sfx(\"coin\")\n",
+            "pygame" to "import pygame\n\npygame.init()\nscreen = pygame.display.set_mode((480, 800))\nclock = pygame.time.Clock()\nrunning = True\nwhile running:\n    dt = clock.tick(60) / 1000\n    for e in pygame.event.get():\n        if e.type == pygame.QUIT:\n            running = False\n    screen.fill((20, 24, 40))\n    |\n    pygame.display.flip()\npygame.quit()\n",
             "hinl" to "@loader.command()\nasync def |inlcmd(self, message):\n    \"\"\"Сообщение с кнопкой\"\"\"\n    await self.inline.form(\n        text=\"Привет\",\n        message=message,\n        reply_markup=[[{\"text\": \"Кнопка\", \"callback\": self.on_btn}]],\n    )\n\nasync def on_btn(self, call):\n    await call.answer(\"Нажато\")\n",
             "tgcb" to "@bot.callback_query_handler(func=lambda c: True)\ndef |callback(call):\n    bot.answer_callback_query(call.id)\n"
         ),
@@ -233,7 +240,20 @@ object Completer {
             while (j > 0 && (text[j - 1].isLetterOrDigit() || text[j - 1] == '_')) j--
             val obj = text.substring(j, i - 1)
             val hit = members[obj]?.filter { it.startsWith(prefix, ignoreCase = true) && it != prefix }
-            if (!hit.isNullOrEmpty()) return hit.take(7).map { Suggestion(it, it) }
+            // pygame / pgame (PgDocs): имя и описание по-русски; только если в файле есть import pygame или pgame
+            var k = j - 1
+            if (j > 0 && text[j - 1] == '.') { while (k > 0 && (text[k - 1].isLetterOrDigit() || text[k - 1] == '_')) k-- }
+            val owner = if (j > 1 && text[j - 1] == '.') text.substring(k, j - 1) else ""
+            val pg = PgDocs.lookup(obj, owner, text)?.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix }
+            if (!pg.isNullOrEmpty() || !hit.isNullOrEmpty())
+                return (pg.orEmpty().map { Suggestion(it.first + " — " + it.second, it.first) } + hit.orEmpty().map { Suggestion(it, it) }).take(14)
+        }
+        if (lang == Lang.PYTHON) {
+            val lineStart0 = text.lastIndexOf('\n', i - 1) + 1
+            if (text.substring(lineStart0, i).trimStart().startsWith("from pgame import")) {
+                return PgDocs.names.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix }
+                    .take(7).map { Suggestion(it.first + " — " + it.second, it.first) }
+            }
         }
         if (prefix.isEmpty()) return emptyList()
         val out = mutableListOf<Suggestion>()
@@ -249,7 +269,11 @@ object Completer {
             val pool = LinkedHashSet<String>()
             pool.addAll(words[lang].orEmpty())
             if (text.length < 200_000) Regex("[A-Za-z_][A-Za-z0-9_]{2,}").findAll(text).forEach { pool.add(it.value) }
-            pool.filter { it.startsWith(prefix, ignoreCase = true) && it != prefix }
+            val pgNames = if (lang == Lang.PYTHON && PgDocs.usesPgame(text)) PgDocs.names else emptyList()
+            val pgSet = pgNames.map { it.first }.toSet()
+            pgNames.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix }.take(4)
+                .forEach { out += Suggestion(it.first + " — " + it.second, it.first) }
+            pool.filter { it.startsWith(prefix, ignoreCase = true) && it != prefix && it !in pgSet }
                 .take(6).forEach { out += Suggestion(it, it) }
         }
         return out.take(7)

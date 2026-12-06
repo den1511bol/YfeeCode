@@ -63,6 +63,9 @@ fun main() {
     check("comment", !LP.isPygameSource("# import pygame"))
     check("pygamex", !LP.isPygameSource("import pygamex"))
     check("empty", !LP.isPygameSource(""))
+    check("import pgame", LP.isPygameSource("import pgame\nprint(1)"))
+    check("from pgame", LP.isPygameSource("from pgame import Game, Scene"))
+    check("pgamex", !LP.isPygameSource("import pgamex"))
 
     // baseline: opening a file is not an edit
     run {
@@ -311,7 +314,43 @@ fun main() {
         now = 1000; p.onTextChanged("a"); p.onTextChanged("b"); now += 4000
         check("tick runs, nested runNow is refused", p.tick() == LP.Result.STARTED && inner == LP.Result.WAITING && h.starts == 1)
         val h2 = FakeHost(); val p2 = lp(h2)
+        // acquired/released wrap the run (and only a run that got the slot), released even on a syntax error
+        val h3 = FakeHost(); val p3 = lp(h3); val log = ArrayList<String>()
+        p3.runNow("x", { log.add("a") }, { log.add("r") })
+        p3.runNow("(", { log.add("a") }, { log.add("r") })
+        check("runNow acquired/released around each run", log == listOf("a", "r", "a", "r"))
         check("runNow after tick works", p2.runNow("x") == LP.Result.STARTED && p2.runNow("y") == LP.Result.STARTED && h2.starts == 2)
+    }
+
+    // preview modes: ids, fallback, auto-launch rules
+    check("mode ids", LP.Mode.PIP.id == 0 && LP.Mode.SPLIT.id == 1 && LP.Mode.MANUAL.id == 2)
+    check("mode fromId", LP.Mode.fromId(0) == LP.Mode.PIP && LP.Mode.fromId(1) == LP.Mode.SPLIT && LP.Mode.fromId(2) == LP.Mode.MANUAL)
+    check("mode fromId unknown = PIP (default)", LP.Mode.fromId(-1) == LP.Mode.PIP && LP.Mode.fromId(99) == LP.Mode.PIP)
+    for (split in listOf(false, true)) {
+        check("PIP supported: auto launch always (split=$split)", LP.autoLaunchAllowed(LP.Mode.PIP, split, true))
+        check("MANUAL never auto (split=$split)", !LP.autoLaunchAllowed(LP.Mode.MANUAL, split, true) && !LP.autoLaunchAllowed(LP.Mode.MANUAL, split, false))
+    }
+    check("PIP unsupported: old rule, no split", !LP.autoLaunchAllowed(LP.Mode.PIP, false, false))
+    check("PIP unsupported: old rule, split", LP.autoLaunchAllowed(LP.Mode.PIP, true, false))
+    check("SPLIT only in split screen", LP.autoLaunchAllowed(LP.Mode.SPLIT, true, true) && !LP.autoLaunchAllowed(LP.Mode.SPLIT, false, true))
+    check("usesPip", LP.usesPip(LP.Mode.PIP, true) && !LP.usesPip(LP.Mode.PIP, false) && !LP.usesPip(LP.Mode.SPLIT, true) && !LP.usesPip(LP.Mode.MANUAL, true))
+    run {
+        // host that follows the mode: PIP (supported) starts by timer, MANUAL only offers the banner
+        var mode = LP.Mode.PIP
+        val h = FakeHost()
+        val host = object : LP.Host {
+            override fun syntaxError(text: String) = h.syntaxError(text)
+            override fun canAutoLaunch() = LP.autoLaunchAllowed(mode, false, true)
+            override fun start(text: String) = h.start(text)
+        }
+        now = 1000
+        val p = LP(host) { now }; p.enabled = true; p.intervalSec = 3
+        p.onTextChanged("a"); p.onTextChanged("b"); now += 4000
+        check("PIP mode: timer starts the window", p.tick() == LP.Result.STARTED && h.starts == 1)
+        mode = LP.Mode.MANUAL
+        p.onTextChanged("c"); now += 4000
+        check("MANUAL mode: banner, no start", p.tick() == LP.Result.OFFER && p.offer && h.starts == 1)
+        check("MANUAL mode: banner tap starts", p.runNow("c") == LP.Result.STARTED && h.starts == 2 && !p.offer)
     }
 
     println("LivePreviewTest: $total checks, $fails failed")

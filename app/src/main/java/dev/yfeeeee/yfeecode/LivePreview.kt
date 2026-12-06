@@ -7,10 +7,12 @@ package dev.yfeeeee.yfeecode
  * Rules:
  *  - debounce: every edit resets the timer, the preview is restarted only after [intervalSec] seconds without edits;
  *  - the text is compared by hash with the text of the last run: no restart if it has not changed (an edit and its undo cost nothing);
- *  - there is no queue of restarts: only the latest text matters (one "pending" slot); the host keeps one process and a restart
- *    is kill + start of a new one;
- *  - without split screen the timer never starts or restarts the window (even when the preview lives in the background):
- *    it only shows the OFFER banner, the start happens on the user's tap ([runNow]);
+ *  - there is no queue of restarts: only the latest text matters (one "pending" slot); the host keeps one process; a restart is
+ *    an in-place script replacement in a running PiP process (PygameBridge hot restart) or, when that is not possible, kill + start;
+ *  - the preview [Mode] decides how it is shown: PIP (small corner window over the editor, default), SPLIT (split screen) or MANUAL
+ *    (banner only); [autoLaunchAllowed] says whether the timer may start the window by itself. Without a place where the window does not
+ *    take the screen away from the editor the timer never starts or restarts it: it only shows the OFFER banner, the start happens on
+ *    the user's tap ([runNow]). PIP without PiP support on the device falls back to the SPLIT rules;
  *  - results (error / offer / failure) are recorded only for the text that is still current; a stale result is dropped;
  *  - [tick] and [runNow] never run in parallel (one "ticking" slot), so an old run cannot overwrite the hash of a newer one;
  *  - a syntax error is reported and the process is NOT started (the previous preview keeps running);
@@ -24,10 +26,24 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
     interface Host {
         /** Result of the existing syntax_check ("line|message") or null when the text compiles. */
         fun syntaxError(text: String): String?
-        /** May the preview be (re)started by the timer without taking the screen away from the editor (split screen only). */
+        /** May the preview be (re)started by the timer without taking the screen away from the editor ([autoLaunchAllowed] for the current mode). */
         fun canAutoLaunch(): Boolean
         /** Saves the file and (re)starts the preview: kills the old process if there is one. false = could not start. */
         fun start(text: String): Boolean
+    }
+
+    /** How the preview is shown (setting "Live Preview mode"); [id] is stored in the settings. */
+    enum class Mode(val id: Int) {
+        /** Small picture-in-picture window in the corner over the editor (Android 8+), default. */
+        PIP(0),
+        /** Split screen: the window opens next to the editor. */
+        SPLIT(1),
+        /** Banner "code changed: update the preview" / the play button only. */
+        MANUAL(2);
+
+        companion object {
+            fun fromId(id: Int): Mode = values().firstOrNull { it.id == id } ?: PIP
+        }
     }
 
     enum class Result { IDLE, WAITING, STARTED, SYNTAX_ERROR, OFFER, FAILED }
@@ -113,17 +129,18 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
     }
 
     /** Manual run (the play button or the banner): ignores the switch and the pause, but checks the syntax first. */
-    fun runNow(text: String): Result {
+    fun runNow(text: String, acquired: () -> Unit = {}, released: () -> Unit = {}): Result {
         val h = hash(text)
         // not in parallel with tick() (or another runNow): WAITING = busy, try again
         val busy = synchronized(this) { if (ticking) true else { ticking = true; false } }
         if (busy) return Result.WAITING
         try {
+            acquired() // the slot is ours: a one-run host flag set here cannot be seen by a tick() that is not running
             val err = host.syntaxError(text)
             if (err != null) return recordSyntax(h, err)
             return finishStart(text, h)
         } finally {
-            synchronized(this) { ticking = false }
+            try { released() } finally { synchronized(this) { ticking = false } }
         }
     }
 
@@ -155,6 +172,19 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
         const val MAX_SEC = 120
         const val DEFAULT_SEC = 10
 
+        /**
+         * May the timer open / update the preview window itself in this mode. PIP: yes when the device supports PiP, otherwise the old
+         * rule (split screen only); SPLIT: only while the editor is in split screen; MANUAL: never (banner only).
+         */
+        fun autoLaunchAllowed(mode: Mode, inSplitScreen: Boolean, pipSupported: Boolean): Boolean = when (mode) {
+            Mode.PIP -> if (pipSupported) true else inSplitScreen
+            Mode.SPLIT -> inSplitScreen
+            Mode.MANUAL -> false
+        }
+
+        /** The window is shown as a PiP window (mode PIP and the device can do it). */
+        fun usesPip(mode: Mode, pipSupported: Boolean): Boolean = mode == Mode.PIP && pipSupported
+
         fun coerceInterval(v: Int): Int = if (v < MIN_SEC) MIN_SEC else if (v > MAX_SEC) MAX_SEC else v
 
         /** 64-bit FNV-1a of the text. */
@@ -166,9 +196,9 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
             return h
         }
 
-        private val pygameImport = Regex("""(?m)^[ \t]*(?:from[ \t]+pygame\b|import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*pygame\b)""")
+        private val pygameImport = Regex("""(?m)^[ \t]*(?:from[ \t]+(?:pygame|pgame)\b|import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*(?:pygame|pgame)\b)""")
 
-        /** Does the source import pygame (a candidate for the graphics run). */
+        /** Does the source import pygame or pgame (the YfeeCode game engine; always graphics). */
         fun isPygameSource(text: String): Boolean = pygameImport.containsMatchIn(text)
     }
 }

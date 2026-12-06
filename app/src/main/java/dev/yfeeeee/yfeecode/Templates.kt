@@ -1,9 +1,24 @@
 // YfeeCode — developer: @yfeeeee
 package dev.yfeeeee.yfeecode
 
-data class Template(val title: String, val fileName: String, val body: String)
+/**
+ * [asset] = путь в assets (например pygame/games/snake.py): тогда текст берётся оттуда (см. [Templates.text]), [body] нужен как запасной.
+ * [gfx] = шаблон графики Pygame: показывается только в сборке с модулем :pygame (BuildConfig.PYGAME).
+ */
+data class Template(val title: String, val fileName: String, val body: String, val asset: String? = null, val gfx: Boolean = false)
 
 object Templates {
+    /** Шаблоны для диалога «Новый файл»: графические только если в сборке есть Pygame. */
+    fun visible(): List<Template> = all.filter { !it.gfx || BuildConfig.PYGAME }
+
+    /** Текст шаблона: из assets (игры pgame), при ошибке чтения запасной [Template.body]. */
+    fun text(ctx: android.content.Context, t: Template): String {
+        val a = t.asset ?: return t.body
+        return try {
+            ctx.assets.open(a).use { it.readBytes().toString(Charsets.UTF_8) }
+        } catch (_: Throwable) { t.body }
+    }
+
     private const val Q3 = "\"\"\""
     private const val TOKEN_PY =
         "TOKEN = open(\"token.txt\").read().strip()  # положи токен бота в файл token.txt рядом\n"
@@ -206,7 +221,14 @@ loop();
 """.trimStart()),
         Template("HTML-страница", "index.html", FileStoreTemplates.html),
         Template("C++: Hello", "main.cpp", FileStoreTemplates.cpp),
-        Template("C#: Hello", "Program.cs", FileStoreTemplates.cs)
+        Template("C#: Hello", "Program.cs", FileStoreTemplates.cs),
+        Template("Игра Pygame: пустая (pgame)", "game.py", PgameTemplates.empty, gfx = true),
+        Template("Игра Pygame: платформер", "platformer.py", PgameTemplates.fallback("platformer"), "pygame/games/platformer.py", true),
+        Template("Игра Pygame: змейка", "snake.py", PgameTemplates.fallback("snake"), "pygame/games/snake.py", true),
+        Template("Игра Pygame: Flappy", "flappy.py", PgameTemplates.fallback("flappy"), "pygame/games/flappy.py", true),
+        Template("Игра Pygame: шутер", "shooter.py", PgameTemplates.fallback("shooter"), "pygame/games/shooter.py", true),
+        Template("Игра Pygame: арканоид", "breakout.py", PgameTemplates.fallback("breakout"), "pygame/games/breakout.py", true),
+        Template("Pygame: просто окно (чистый pygame)", "window.py", PgameTemplates.window, gfx = true)
     )
 }
 
@@ -214,4 +236,59 @@ private object FileStoreTemplates {
     val html = "<!DOCTYPE html>\n<html>\n<head>\n    <meta charset=\"utf-8\">\n    <title>Page</title>\n</head>\n<body>\n    \n</body>\n</html>\n"
     val cpp = "#include <iostream>\n\nint main() {\n    std::cout << \"Hello\" << std::endl;\n    return 0;\n}\n"
     val cs = "using System;\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Hello\");\n    }\n}\n"
+}
+
+private object PgameTemplates {
+    /** Запасной текст, если игры нет в assets: маленькая заготовка с тем же именем. */
+    fun fallback(name: String) = "# developer: @yfeeeee\n# Пример \"$name\" не найден в assets, взята пустая заготовка pgame.\n" + empty
+
+    val empty = """
+# developer: @yfeeeee
+# Пустая игра на pgame (движок YfeeCode). Запуск: кнопка ▶. Касание двигает шарик.
+from pgame import Game, Scene, Label, WHITE
+
+
+class Main(Scene):
+    bg = (20, 24, 40)
+
+    def on_enter(self):
+        self.x, self.y = 270, 480
+        self.add(Label("Привет, pgame!", (270, 120), size=36))
+
+    def on_touch(self, kind, t):
+        self.x, self.y = t.x, t.y
+
+    def update(self, dt):
+        pass
+
+    def draw(self, surf):
+        import pygame
+        pygame.draw.circle(surf, WHITE, (int(self.x), int(self.y)), 30)
+
+
+Game("Моя игра", size=(540, 960)).run(Main())
+""".trimStart()
+
+    val window = """
+# developer: @yfeeeee
+# Чистый pygame без движка pgame: окно, цикл событий, рисование. Запуск: кнопка ▶.
+import pygame
+
+pygame.init()
+screen = pygame.display.set_mode((480, 800))
+clock = pygame.time.Clock()
+x, y = 240, 400
+running = True
+while running:
+    dt = clock.tick(60) / 1000
+    for e in pygame.event.get():
+        if e.type == pygame.QUIT:
+            running = False
+        elif e.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION) and pygame.mouse.get_pressed()[0]:
+            x, y = e.pos
+    screen.fill((20, 24, 40))
+    pygame.draw.circle(screen, (255, 255, 255), (x, y), 30)
+    pygame.display.flip()
+pygame.quit()
+""".trimStart()
 }

@@ -202,6 +202,46 @@ bad("fim_tg_start", "print('hi')", "must:message\\.(answer|reply)\\(")
 bad("fim_py_return", "n %% 2 == 0 and\n", "syntax_python")
 good("fim_py_return", "n % 2 == 0")
 
+# ---------------- games (pgame) ----------------
+CATCH = """import pygame
+from pgame import Game, Scene, Label, Joystick, Sprite, Group, YELLOW, GREEN
+
+class Play(Scene):
+    def on_enter(self):
+        self.score = 0
+        self.joy = self.add(Joystick())
+        self.add(Label(lambda: "Счёт: %d" % self.score, (20, 40), 36, YELLOW, "midleft"))
+        self.basket = Sprite(x=self.W / 2, y=self.H - 150, size=(100, 30), color=GREEN)
+        self.coins = Group()
+        self.every(0.8, self.spawn)
+    def spawn(self):
+        c = Sprite(x=self.W / 2, y=0, size=(30, 30), color=YELLOW, shape="circle")
+        c.vy = 250
+        self.coins.add(c)
+    def update(self, dt):
+        self.basket.x += self.joy.value[0] * 400 * dt
+        self.coins.update(dt)
+        for c in self.coins.collide(self.basket):
+            c.kill()
+            self.score += 1
+    def draw(self, s):
+        self.coins.draw(s)
+        self.basket.draw(s)
+
+Game("Ловец", size=(540, 960), mode="expand").run(Play())"""
+good("game_catch", fence("python", CATCH))
+bad("game_catch", fence("python", CATCH.replace("Group, YELLOW", "Group, Gamez, YELLOW")), "pgame_names")                   # name not in pgame.py
+bad("game_catch", fence("python", CATCH.replace("self.coins.collide(self.basket)", "self.coins.nothing(self.basket)")), "run_pgame")  # crashes at runtime
+bad("game_catch", fence("python", CATCH.replace("Joystick()", "Joystik()").replace("Joystick,", "Joystick,")), "run_pgame")
+bad("game_catch", fence("python", CATCH.replace("import pygame", "import pygame\nimg = pygame.image.load('a.png')")), "forbid:" + TASKS["game_catch"]["checks"]["forbid"][1])
+bad("game_catch", fence("python", CATCH.replace("from pgame import", "import pygame as pg2\nfrom pgameX import")), "run_pgame")
+SAVE = "Рекорд хранит `record`:\n" + fence("python", "from pgame import record, data_get\nbest = data_get('best', 0)\nif record('best', 10):\n    best = 10") + "\nФайл .save.json лежит в папке проекта."
+good("game_save", SAVE)
+bad("game_save", SAVE.replace("record, data_get", "record, data_load"), "pgame_names")
+PYG = "Вот простая игра:\n" + fence("python", "import pygame\npygame.init()\nscreen = pygame.display.set_mode((400, 300))\nrun = True\nwhile run:\n    for e in pygame.event.get():\n        if e.type == pygame.QUIT:\n            run = False\n    pygame.display.flip()\npygame.quit()") + "\nСтрелки двигают квадрат."
+good("game_pygame", PYG)
+bad("game_pygame", PYG.replace("pygame.QUIT", "pygame.EXIT"), "must:pygame\\.QUIT")
+
 
 def main():
     failures = 0

@@ -137,6 +137,7 @@ fun ChatScreen(file: EditorState?, onInsert: (String) -> Boolean) {
             Chip("Исправить") { quick("fix") }
             Chip("Сделай страницу") { quick("page") }
             Chip("Напиши бота") { quick("bot") }
+            Chip("Напиши игру") { quick("game") }
         }
         Box(Modifier.fillMaxWidth().height(92.dp).padding(horizontal = 6.dp)) {
             CodeEditor(input, Modifier.fillMaxSize())

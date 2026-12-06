@@ -25,7 +25,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Demo entry point (Settings, Graphics, shown when module :pygame is part of the build): lists the demo scripts from assets,
@@ -35,20 +37,37 @@ public class PygameMenuActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView logView;
     private File root;
+    /** Human readable names of the games from assets/pygame/games (file name without .py -> title). */
+    private static final Map<String, String> GAME_TITLES = new HashMap<String, String>();
+    static {
+        GAME_TITLES.put("snake", "Змейка");
+        GAME_TITLES.put("flappy", "Flappy");
+        GAME_TITLES.put("platformer", "Платформер");
+        GAME_TITLES.put("shooter", "Шутер");
+        GAME_TITLES.put("breakout", "Арканоид");
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         root = new File(getFilesDir(), "pygame");
         String[] demos;
+        String[] games;
         try {
             copyAssets("pygame", root);
             demos = getAssets().list("pygame/demos");
         } catch (Throwable t) {
             demos = new String[0];
         }
+        try {
+            games = getAssets().list("pygame/games");
+        } catch (Throwable t) {
+            games = new String[0];
+        }
         if (demos == null) demos = new String[0];
+        if (games == null) games = new String[0];
         Arrays.sort(demos);
+        Arrays.sort(games);
 
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         LinearLayout col = new LinearLayout(this);
@@ -76,6 +95,29 @@ public class PygameMenuActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     start(new File(new File(root, "demos"), name));
+                }
+            });
+            col.addView(b);
+        }
+
+        TextView gamesTitle = new TextView(this);
+        gamesTitle.setText("Игры");
+        gamesTitle.setTextColor(Color.WHITE);
+        gamesTitle.setTextSize(20);
+        gamesTitle.setPadding(0, pad, 0, pad / 4);
+        col.addView(gamesTitle);
+        for (final String name : games) {
+            if (!name.endsWith(".py")) continue;
+            String key = name.substring(0, name.length() - 3);
+            String label = GAME_TITLES.get(key);
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setText(label != null ? label : key.replace('_', ' '));
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    // cwd of the run = the games folder (files/pygame/games, writable): .save.json of the game is written there
+                    start(new File(new File(root, "games"), name));
                 }
             });
             col.addView(b);

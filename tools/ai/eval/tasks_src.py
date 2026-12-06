@@ -235,6 +235,53 @@ task("hk_comment", "heroku", "edit", "python",
      action="comment",
      code="from .. import loader, utils\n\n\n@loader.tds\nclass RepeatMod(loader.Module):\n    strings = {\"name\": \"Repeat\"}\n\n    @loader.command()\n    async def rep(self, message):\n        args = utils.get_args_raw(message)\n        if not args:\n            await utils.answer(message, \"Нет текста\")\n            return\n        await utils.answer(message, args * 3)\n")
 
+# ============================== GAMES (pgame / pygame) ==============================
+PG_IMPORT = r"from pgame import|import pgame"
+PG_FORBID = [r"surfarray|sndarray|freetype", r"pygame\.image\.load|load_image\(\s*[\"']", r"pygame\.mixer\.Sound\(\s*[\"']", r"^\s*import (requests|numpy)"]
+PG = {"syntax": "python", "format": "code_only", "pgame": True, "run_pgame": True, "forbid": PG_FORBID}
+
+
+def pg(**extra):
+    d = dict(PG)
+    for k, v in extra.items():
+        d[k] = v
+    return d
+
+
+task("game_catch", "game", "generate", "python",
+     pg(must=[PG_IMPORT, r"class \w+\(Scene\)", r"def update\(self, dt\)", r"def draw\(self, \w+\)", r"Joystick", r"\.run\(", r"[Ss]core|счёт|Счёт"]),
+     prompt="игра: сверху падают монеты, игрок двигает корзину джойстиком и ловит их, вверху счёт")
+
+task("game_snake", "game", "generate", "python",
+     pg(must=[PG_IMPORT, r"class \w+\(Scene\)", r"on_swipe", r"def update\(self, dt\)", r"record\(|data_set\(|data_get\(", r"\.run\("]),
+     prompt="игра змейка: управление свайпами, еда растит змейку, рекорд сохраняется")
+
+task("game_flappy", "game", "generate", "python",
+     pg(must=[PG_IMPORT, r"class \w+\(Scene\)", r"on_tap|on_touch", r"gravity|vy|grav", r"def update\(self, dt\)", r"\.run\("]),
+     prompt="игра flappy: птица падает, тап подбрасывает вверх, между трубами нужно пролетать, счёт растёт")
+
+task("game_platformer", "game", "generate", "python",
+     pg(must=[PG_IMPORT, r"TileMap\(", r"Body\(", r"Camera\(", r"Joystick|DPad", r"TouchButton", r"\.jump\(", r"\.run\("]),
+     prompt="платформер: уровень из строк TileMap, герой Body бегает джойстиком и прыгает кнопкой, камера следует за героем")
+
+task("game_shooter", "game", "generate", "python",
+     pg(must=[PG_IMPORT, r"class \w+\(Scene\)", r"Group\(", r"Sprite\(", r"on_touch|Joystick", r"def update\(self, dt\)", r"\.run\("]),
+     prompt="шутер: корабль следует за пальцем, сам стреляет, сверху летят враги, при попадании враг исчезает, счёт растёт")
+
+task("game_menu", "game", "generate", "python",
+     pg(must=[PG_IMPORT, r"Button\(", r"(?s)class \w+\(Scene\).*class \w+\(Scene\)", r"\.(replace|push)\(", r"\.run\("]),
+     prompt="игра с меню: стартовая сцена с кнопкой «Играть», по нажатию открывается игровая сцена, где тап по экрану увеличивает счёт")
+
+task("game_pygame", "game", "chat", "python",
+     {"format": "chat", "russian": True, "prose_min": 8, "syntax": "python", "forbid": [r"pygame\.image\.load|surfarray"],
+      "must": [r"import pygame", r"pygame\.init\(\)|pygame\.display\.set_mode", r"pygame\.QUIT", r"while ", r"pygame\.display\.(flip|update)\(\)"]},
+     prompt="Напиши на чистом pygame простую игру: квадрат двигается стрелками, нужно собирать круги, счёт в углу.")
+
+task("game_save", "game", "chat", "python",
+     {"format": "chat", "russian": True, "prose_min": 8, "syntax": "python", "pgame": True,
+      "must": [PG_IMPORT, r"record\(|data_set\(", r"data_get\(|load_data\("]},
+     prompt="Как в игре на pgame сохранять и показывать рекорд, чтобы он не пропадал после перезапуска? Покажи пример.")
+
 # ============================== FIM (Допиши) ==============================
 task("fim_py_loop", "fim", "fim", "python",
      {"fim": True, "syntax": "python", "must": [r"a, b = b, a \+ b|a, b = b, b \+ a|tmp|temp|c = a \+ b"],
