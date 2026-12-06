@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YfeeCode pygame prototype — developer: @yfeeeee. Merged into the app only with -PyfeePygame=true -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+
+    <application>
+        <!-- demo list and log (main process) -->
+        <activity
+            android:name="dev.yfeeeee.yfeecode.pygame.PygameMenuActivity"
+            android:exported="false"
+            android:label="Pygame (эксп.)"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- SDL2 window; own process: stopping = killing :pygame -->
+        <activity
+            android:name="dev.yfeeeee.yfeecode.pygame.PygameActivity"
+            android:process=":pygame"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+    </application>
+</manifest>
