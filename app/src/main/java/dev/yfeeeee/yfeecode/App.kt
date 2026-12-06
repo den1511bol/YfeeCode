@@ -248,7 +248,20 @@ fun App(
                                 Settings.liveInterval = LivePreview.coerceInterval(if (v >= 20) v + 5 else v + 1)
                             }) { Text("+") }
                         }
-                        Text("От 3 до 120 секунд. В разделённом экране предпросмотр открывается рядом с редактором; иначе над редактором появится плашка «Обновить предпросмотр».",
+                        Text("От 3 до 120 секунд.", color = Color(0xFFA87F81), fontSize = 11.sp)
+                        Text("Где показывать предпросмотр", modifier = Modifier.padding(top = 6.dp))
+                        val pipOk = remember { PygameBridge.pipSupported(ctx) }
+                        listOf(
+                            LivePreview.Mode.PIP to (if (pipOk) "Окошко в углу (PiP)" else "Окошко в углу (PiP): недоступно на этом устройстве, работает как разделённый экран"),
+                            LivePreview.Mode.SPLIT to "Разделённый экран",
+                            LivePreview.Mode.MANUAL to "Плашка / вручную"
+                        ).forEach { (m, label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { Settings.previewMode = m.id }) {
+                                RadioButton(selected = Settings.previewMode == m.id, onClick = { Settings.previewMode = m.id })
+                                Text(label, fontSize = 14.sp)
+                            }
+                        }
+                        Text("Окошко: маленькое окно поверх редактора, обновляется без вспышки полного экрана; касания в окошке не работают, размер задаёт система (его можно потянуть). Разделённый экран: окно открывается рядом с редактором. Плашка: над редактором появляется «Обновить предпросмотр», запуск по нажатию.",
                             color = Color(0xFFA87F81), fontSize = 11.sp)
                         TextButton(onClick = {
                             try {
@@ -498,15 +511,20 @@ fun EditorScreen(
     var gfxMsg by remember(state) { mutableStateOf("") }
     var liveOffer by remember(state) { mutableStateOf(false) }
     var gfxLogOpen by remember { mutableStateOf(false) }
+    // the "preview window" toolbar button: this one run goes to a PiP window whatever the mode in the settings is
+    val forcePip = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val live = remember(state) {
         LivePreview(object : LivePreview.Host {
             override fun syntaxError(text: String): String? =
                 runCatching { Python.getInstance().getModule("syntax_check").callAttr("check", text).toString() }.getOrDefault("").ifEmpty { null }
-            override fun canAutoLaunch() = PygameBridge.inSplitScreen(gfxCtx)
+            override fun canAutoLaunch() =
+                LivePreview.autoLaunchAllowed(LivePreview.Mode.fromId(Settings.previewMode), PygameBridge.inSplitScreen(gfxCtx), PygameBridge.pipSupported(gfxCtx))
             override fun start(text: String): Boolean {
                 store.write(state.file, text) // the editor text is not touched; an IOException here means "not started"
                 postMain { if (state.text == text) state.markSaved() }
-                PygameBridge.restart(gfxCtx, state.file, true) { err -> if (err != null) postMain { gfxMsg = "Не удалось открыть окно: $err" } }
+                // PiP: the toolbar button "preview window" forces it; otherwise the mode from the settings (only when the device can do PiP)
+                val pip = forcePip.get() || LivePreview.usesPip(LivePreview.Mode.fromId(Settings.previewMode), PygameBridge.pipSupported(gfxCtx))
+                PygameBridge.restart(gfxCtx, state.file, true, pip) { err -> if (err != null) postMain { gfxMsg = "Не удалось открыть окно: $err" } }
                 return true
             }
         }, System::currentTimeMillis)
@@ -531,11 +549,15 @@ fun EditorScreen(
             }
         }
     }
-    fun runGfx() {
+    fun runGfx(pip: Boolean = false) {
+        if (pip && !PygameBridge.pipSupported(gfxCtx)) { gfxMsg = "Окошко (PiP) недоступно на этом устройстве или запрещено в настройках Android для приложения"; return }
         if (runCatching { save() }.isFailure) { gfxMsg = "Не запущено: файл не сохранён, текст остался в редакторе"; return }
         val text = state.text
         gfxScope.launch {
-            val r = withContext(Dispatchers.Default) { live.runNow(text) }
+            val r = withContext(Dispatchers.Default) {
+                forcePip.set(pip)
+                try { live.runNow(text) } finally { forcePip.set(false) }
+            }
             liveOffer = live.offer
             gfxMsg = when (r) {
                 LivePreview.Result.SYNTAX_ERROR -> "Не запущено: ошибка синтаксиса, строка " + (live.error ?: "").substringBefore("|")
@@ -577,6 +599,7 @@ fun EditorScreen(
                 if (isGfx) runGfx() else { save(); goTerminal(); term.runFile(state.file) }
             }
             if (canGfx && !isGfx) ToolIcon(Icons.Default.Brush, "Запустить как графику (pygame)") { runGfx() }
+            if (canGfx) ToolIcon(Icons.Default.PictureInPictureAlt, "Окошко предпросмотра (PiP)") { runGfx(true) }
             if (canGfx) ToolIcon(Icons.Default.Stop, "Остановить графику") { PygameBridge.stop(gfxCtx); live.onStopped(); liveOffer = false }
             if (canGfx) ToolIcon(Icons.Default.Description, "Лог графики") { gfxLogOpen = true }
             if (state.lang == Lang.PYTHON) ToolIcon(Icons.Default.Memory, "Запуск в Linux (pip, ввод)") { save(); goTerminal(); term.runLinuxPython(state.file) }

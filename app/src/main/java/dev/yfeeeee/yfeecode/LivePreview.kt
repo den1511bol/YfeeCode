@@ -9,8 +9,10 @@ package dev.yfeeeee.yfeecode
  *  - the text is compared by hash with the text of the last run: no restart if it has not changed (an edit and its undo cost nothing);
  *  - there is no queue of restarts: only the latest text matters (one "pending" slot); the host keeps one process and a restart
  *    is kill + start of a new one;
- *  - without split screen the timer never starts or restarts the window (even when the preview lives in the background):
- *    it only shows the OFFER banner, the start happens on the user's tap ([runNow]);
+ *  - the preview [Mode] decides how it is shown: PIP (small corner window over the editor, default), SPLIT (split screen) or MANUAL
+ *    (banner only); [autoLaunchAllowed] says whether the timer may start the window by itself. Without a place where the window does not
+ *    take the screen away from the editor the timer never starts or restarts it: it only shows the OFFER banner, the start happens on
+ *    the user's tap ([runNow]). PIP without PiP support on the device falls back to the SPLIT rules;
  *  - results (error / offer / failure) are recorded only for the text that is still current; a stale result is dropped;
  *  - [tick] and [runNow] never run in parallel (one "ticking" slot), so an old run cannot overwrite the hash of a newer one;
  *  - a syntax error is reported and the process is NOT started (the previous preview keeps running);
@@ -24,10 +26,24 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
     interface Host {
         /** Result of the existing syntax_check ("line|message") or null when the text compiles. */
         fun syntaxError(text: String): String?
-        /** May the preview be (re)started by the timer without taking the screen away from the editor (split screen only). */
+        /** May the preview be (re)started by the timer without taking the screen away from the editor ([autoLaunchAllowed] for the current mode). */
         fun canAutoLaunch(): Boolean
         /** Saves the file and (re)starts the preview: kills the old process if there is one. false = could not start. */
         fun start(text: String): Boolean
+    }
+
+    /** How the preview is shown (setting "Live Preview mode"); [id] is stored in the settings. */
+    enum class Mode(val id: Int) {
+        /** Small picture-in-picture window in the corner over the editor (Android 8+), default. */
+        PIP(0),
+        /** Split screen: the window opens next to the editor. */
+        SPLIT(1),
+        /** Banner "code changed: update the preview" / the play button only. */
+        MANUAL(2);
+
+        companion object {
+            fun fromId(id: Int): Mode = values().firstOrNull { it.id == id } ?: PIP
+        }
     }
 
     enum class Result { IDLE, WAITING, STARTED, SYNTAX_ERROR, OFFER, FAILED }
@@ -154,6 +170,19 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
         const val MIN_SEC = 3
         const val MAX_SEC = 120
         const val DEFAULT_SEC = 10
+
+        /**
+         * May the timer open / update the preview window itself in this mode. PIP: yes when the device supports PiP, otherwise the old
+         * rule (split screen only); SPLIT: only while the editor is in split screen; MANUAL: never (banner only).
+         */
+        fun autoLaunchAllowed(mode: Mode, inSplitScreen: Boolean, pipSupported: Boolean): Boolean = when (mode) {
+            Mode.PIP -> if (pipSupported) true else inSplitScreen
+            Mode.SPLIT -> inSplitScreen
+            Mode.MANUAL -> false
+        }
+
+        /** The window is shown as a PiP window (mode PIP and the device can do it). */
+        fun usesPip(mode: Mode, pipSupported: Boolean): Boolean = mode == Mode.PIP && pipSupported
 
         fun coerceInterval(v: Int): Int = if (v < MIN_SEC) MIN_SEC else if (v > MAX_SEC) MAX_SEC else v
 

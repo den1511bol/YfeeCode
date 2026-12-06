@@ -1,8 +1,14 @@
 // YfeeCode pygame prototype — developer: @yfeeeee
 package dev.yfeeeee.yfeecode.pygame;
 
+import android.app.PictureInPictureParams;
+import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
+import android.util.DisplayMetrics;
+import android.util.Rational;
+import android.view.View;
 import android.view.WindowManager;
 
 import org.libsdl.app.SDLActivity;
@@ -22,11 +28,22 @@ public class PygameActivity extends SDLActivity {
     public static final String EXTRA_SCRIPT = "script";
     public static final String EXTRA_LOG = "log";
     public static final String EXTRA_LIB_DIR = "libdir";
+    /** "pip": the window enters picture-in-picture by itself (Live Preview); anything else: normal full window. */
+    public static final String EXTRA_MODE = "mode";
+    /** Path of the restart flag file (restart.json) that pg_runner.py watches for in-process script restarts. */
+    public static final String EXTRA_FLAG = "flag";
 
     // read on SDLThread (getArguments, runPython), written in onCreate
     private static volatile String sScript = "";
     private static volatile String sLog = "";
     private static volatile String sLibDir = "";
+    private static volatile String sFlag = "";
+    // PiP start: 0 = not wanted, 1 = waiting for the window to shrink, 2 = settled (entered PiP or gave up): runPython waits for it, so the
+    // script reads the size of the small window (scripts usually read the display size once at the start)
+    private static volatile int sPipState = 0;
+
+    private boolean mPip = false;        // started in PiP mode
+    private boolean mPipTried = false;   // entering PiP is tried once per start (when it fails the window stays full screen)
 
     @Override
     protected String[] getLibraries() {
@@ -53,8 +70,95 @@ public class PygameActivity extends SDLActivity {
         sScript = script;
         sLog = log == null ? "" : log;
         sLibDir = libDir == null ? "" : libDir;
+        String flag = getIntent().getStringExtra(EXTRA_FLAG);
+        sFlag = flag == null ? "" : flag;
+        mPip = "pip".equals(getIntent().getStringExtra(EXTRA_MODE)) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O;
+        sPipState = mPip ? 1 : 0;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onCreate(savedInstanceState);
+    }
+
+    // ---- picture-in-picture (Live Preview) ----
+    // SDL2 on API 24+ pauses the native thread only in onStop (SDLActivity.mHasMultiWindow), not in onPause, and a PiP window is paused but
+    // visible: the game keeps drawing in the corner. SDL2 handles the size change itself (surface resize -> SDL_WINDOWEVENT_RESIZED).
+    // Touches do not reach a PiP window (view only): a tap shows the system controls, their "expand" button (or a double tap) returns it
+    // to full screen, where touches work again.
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mPip && !mPipTried) {
+            mPipTried = true;
+            // not in onCreate: the activity must be resumed and have a window; post lets the first frame come first
+            View decor = getWindow().getDecorView();
+            decor.post(new Runnable() {
+                @Override
+                public void run() {
+                    enterPip();
+                }
+            });
+        }
+    }
+
+    /** Enters PiP; any failure (not allowed, no feature, wrong state) leaves the window full screen. */
+    private void enterPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isFinishing() || isDestroyed()) return;
+        try {
+            enterPictureInPictureMode(pipParams());
+        } catch (Throwable t) {
+            sPipState = 2;
+            appendLog(sLog, "[pip] не удалось войти в окошко, остаюсь на весь экран: " + t + "\n");
+        }
+    }
+
+    private PictureInPictureParams pipParams() {
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(pipAspect());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                b.setAutoEnterEnabled(true);      // Home from the full-screen preview shrinks it again
+                b.setSeamlessResizeEnabled(true); // the window changes size without a visible jump
+            } catch (Throwable ignored) {
+            }
+        }
+        return b.build();
+    }
+
+    /** Frame of the PiP window by the orientation of the game window: 9:16 (portrait) or 16:9 (landscape); inside the system limits 1:2.39..2.39:1. */
+    private Rational pipAspect() {
+        int w = 0, h = 0;
+        try {
+            View decor = getWindow().getDecorView();
+            w = decor.getWidth();
+            h = decor.getHeight();
+            if (w <= 0 || h <= 0) {
+                DisplayMetrics dm = getResources().getDisplayMetrics();
+                w = dm.widthPixels;
+                h = dm.heightPixels;
+            }
+        } catch (Throwable ignored) {
+        }
+        return (w > h && h > 0) ? new Rational(16, 9) : new Rational(9, 16);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) sPipState = 2;
+        appendLog(sLog, "[pip] " + (isInPictureInPictureMode ? "окошко" : "полный экран") + "\n");
+    }
+
+    @Override
+    protected void onStop() {
+        // the user closed the PiP window (X): on some versions the activity is only stopped, not finished -> finish it (the process dies in onDestroy)
+        boolean dismissed = false;
+        if (mPip && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                dismissed = isInPictureInPictureMode();
+            } catch (Throwable ignored) {
+            }
+        }
+        super.onStop();
+        if (dismissed) finish();
     }
 
     // Back is handled by SDLActivity.onBackPressed: it honours the hint SDL_ANDROID_TRAP_BACK_BUTTON (off by default,
@@ -84,6 +188,8 @@ public class PygameActivity extends SDLActivity {
     /** Called from libyfeepg.so (SDLThread). Blocks until the script ends. */
     public static void runPython(String script) {
         String log = sLog;
+        String flag = sFlag;
+        waitForPip();
         try {
             Class<?> pythonCls = Class.forName("com.chaquo.python.Python");
             Class<?> pyObjectCls = Class.forName("com.chaquo.python.PyObject");
@@ -95,10 +201,24 @@ public class PygameActivity extends SDLActivity {
                 Object sysPath = pyObjectCls.getMethod("get", Object.class).invoke(getModule.invoke(py, "sys"), "path");
                 callAttr.invoke(sysPath, "insert", new Object[] {0, sLibDir});
             }
-            callAttr.invoke(getModule.invoke(py, "pg_runner"), "run", new Object[] {script, log});
+            // the flag file (may be empty) switches on in-process restarts of the script (Live Preview in PiP)
+            callAttr.invoke(getModule.invoke(py, "pg_runner"), "run", new Object[] {script, log, flag.isEmpty() ? null : flag});
         } catch (Throwable t) {
             Throwable c = t.getCause() != null ? t.getCause() : t;
             appendLog(log, "[error] " + c + "\n");
+        }
+    }
+
+    /** In PiP mode: wait (at most ~3 s) until the window has shrunk, then a little for the surface to settle. SDLThread only. */
+    private static void waitForPip() {
+        try {
+            int n = 0;
+            while (sPipState == 1 && n < 120) {
+                Thread.sleep(25);
+                n++;
+            }
+            if (sPipState == 2) Thread.sleep(350);
+        } catch (InterruptedException ignored) {
         }
     }
 
