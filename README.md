@@ -72,8 +72,8 @@
 Нативный pygame-ce (SDL2) работает в отдельном процессе `:pygame`; входит в обычную сборку вместе с ИИ.
 - ▶ на файле с `import pygame` запускает его в графическом окне; для остальных Python-файлов — кнопка «Запустить как графику». Остановка и лог — кнопки рядом, окно всегда одно.
 - Live Preview: Настройки → «Графика / Live Preview» (по умолчанию выключен). Пауза после правки 3–120 с (по умолчанию 10): файл сохраняется и предпросмотр перезапускается; в разделённом экране окно открывается рядом, иначе появляется плашка «Обновить предпросмотр». Перед запуском проверяется синтаксис.
-- В pygame отключены font, mixer, image; текст: `pgkit.draw_text`. Демо: Настройки → «Демо Pygame». Подробности: `docs/pygame/` (RESEARCH.md, PROTOTYPE.md).
-- Сборка: CI (`build.yml`) собирает SDL2, `libyfeepg.so` и колесо pygame-ce до Gradle (`tools/pygame/build_native.sh`, `tools/pygame/patch_pygame_meson.py`). Локально без этих файлов модуль пропускается с предупреждением (графики нет). `-PyfeePygame=false` отключает модуль.
+- В pygame есть `font` (SDL_ttf, русский текст работает), `image` (SDL_image, stb: PNG/JPG/BMP/GIF) и `mixer` (SDL_mixer: WAV/OGG/MP3/FLAC). Нет `freetype`, `midi` и numpy. Демо: Настройки → «Демо Pygame» (текст, картинки, звук). Подробности: `docs/pygame/` (RESEARCH.md, PROTOTYPE.md, MEDIA.md).
+- Сборка: CI (`build.yml`) собирает SDL2, SDL2_ttf, SDL2_image, SDL2_mixer, `libyfeepg.so` и колесо pygame-ce до Gradle (`tools/pygame/build_native.sh`, `tools/pygame/patch_pygame_meson.py`). Локально без этих файлов модуль пропускается с предупреждением (графики нет). `-PyfeePygame=false` отключает модуль.
 - Тест логики Live Preview: `tools/preview/run_test.sh`.
 
 ## Ограничения

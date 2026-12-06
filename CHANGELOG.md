@@ -1,5 +1,12 @@
 # Changelog — YfeeCode (developer: @yfeeeee)
 
+## Шрифты, картинки и звук в pygame
+- В нативный pygame добавлены `pygame.font`, `pygame.image` и `pygame.mixer`: CI собирает SDL2_ttf 2.24.0 (встроенный FreeType, без HarfBuzz), SDL2_image 2.8.12 (бэкенд stb: PNG, JPG, BMP, GIF) и SDL2_mixer 2.8.2 (WAV, OGG через stb_vorbis, MP3, FLAC; без MIDI) рядом с SDL2. Библиотеки лежат в `jniLibs` и грузятся `PygameActivity` перед `libyfeepg`. Версии и SHA256 закреплены в `tools/pygame/build_native.sh`.
+- Шрифт по умолчанию (`pygame.font.Font(None, size)`, freesansbold.ttf из колеса) содержит кириллицу, отдельный шрифт не нужен.
+- Нет `pygame.freetype`, `pygame.midi` и numpy (нет `sndarray`/`surfarray`).
+- Демо: `04_text` (шрифты, стили, русский текст), `05_image` (Surface, save/load PNG/JPG/BMP, PNG из assets), `06_sound` (пианино: звук собирается в памяти, WAV без numpy; без звука не падает). `pgkit`: `draw_text` берёт `pygame.font`, при его отсутствии запасной битмап-шрифт; `font_ok`, `get_font`, `image_ok`, `audio_ok`, `tone_sound`.
+- Справка, README и `docs/pygame/MEDIA.md` обновлены. Проверка: `tools/pygame/local_check.py` (маркеры демо, прогон с `PG_NO_MEDIA=1`, необязательная сборка meson с `--sdl-prefix`).
+
 ## Графика pygame и Live Preview
 - Нативный pygame (SDL2, процесс `:pygame`) стал основной функцией и входит в обычную сборку вместе с ИИ. Колесо pygame-ce и SDL2 собирает CI до Gradle (`build.yml`); без них (локальная сборка) модуль отключается с предупреждением. Флаг `-PyfeePygame=false` выключает его, `-PyfeePygameProto=true` даёт пробный APK рядом с рабочим (только `pygame-proto.yml`).
 - Редактор: ▶ на файле с `import pygame` открывает графическое окно, остальные Python-файлы идут через терминал и `BotService`. Кнопки «Запустить как графику», «Остановить графику», «Лог графики». Ошибка выполнения: красный экран и хвост журнала; ошибка синтаксиса показывается в редакторе без запуска процесса.

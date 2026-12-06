@@ -125,11 +125,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
           python -m pip install uv
 
-      # SDL2 from the official release tarball (arm64-v8a, API 26) + its Java classes + libyfeepg.so + readelf checks
-      - name: Build SDL2 and libyfeepg
+      # SDL2 + SDL2_ttf + SDL2_image + SDL2_mixer from the official release tarballs (arm64-v8a, API 26, sha256 pinned) + SDL2 Java classes + libyfeepg.so + readelf checks
+      - name: Build SDL2 (+ttf, image, mixer) and libyfeepg
         run: bash tools/pygame/build_native.sh
 
-      # pygame-ce from the PyPI sdist, patched meson.build, cibuildwheel (android). libSDL2.so is NOT put into the wheel:
+      # pygame-ce from the PyPI sdist, patched meson.build, cibuildwheel (android). libSDL2*.so (SDL2, ttf, image, mixer) are NOT put into the wheel:
       # the process must have exactly one copy, the one loaded by SDLActivity (jniLibs)
       - name: Build the pygame-ce wheel
         run: |
@@ -154,7 +154,7 @@ jobs:
           export CIBW_PLATFORM=android
           export CIBW_BUILD=cp313-android_arm64_v8a
           export CIBW_ARCHS=arm64_v8a
-          export CIBW_CONFIG_SETTINGS_ANDROID="setup-args=-Dimage=disabled setup-args=-Dmixer=disabled setup-args=-Dfont=disabled setup-args=-Dfreetype=disabled setup-args=-Dmidi=disabled setup-args=-Dstripped=true"
+          export CIBW_CONFIG_SETTINGS_ANDROID="setup-args=-Dimage=enabled setup-args=-Dmixer=enabled setup-args=-Dfont=enabled setup-args=-Dfreetype=disabled setup-args=-Dmidi=disabled setup-args=-Dstripped=true"
           export CIBW_ENVIRONMENT_ANDROID="YFEE_SDL_PREFIX=\"$sdl_prefix\" LDFLAGS=\"\$LDFLAGS -L$sdl_prefix/lib -Wl,-z,max-page-size=16384 -lpython3.13\""
           export CIBW_REPAIR_WHEEL_COMMAND_ANDROID=""
           export CIBW_TEST_COMMAND_ANDROID=""
@@ -191,6 +191,18 @@ jobs:
           grep -q 'NEEDED.*libSDL2.so' <<< "$dyn" || { echo "::error::pygame.base does not depend on libSDL2.so"; exit 1; }
           grep -q 'NEEDED.*libpython3.13.so' <<< "$dyn" || echo "::warning::pygame.base has no libpython3.13.so in NEEDED"
           grep -q 'AArch64' <<< "$hdr" || { echo "::error::pygame.base is not an aarch64 library"; exit 1; }
+          # media modules: font (SDL_ttf), imageext (SDL_image), mixer and mixer_music (SDL_mixer) + the default font file; no pygame.freetype/midi
+          for m in font imageext mixer mixer_music; do
+            grep -qE "pygame/$m\.cpython-313[^/]*\.so" "$RUNNER_TEMP/whl.txt" || { echo "::error::the wheel has no pygame.$m module"; exit 1; }
+          done
+          grep -q 'pygame/freesansbold\.ttf' "$RUNNER_TEMP/whl.txt" || { echo "::error::pygame/freesansbold.ttf is not in the wheel"; exit 1; }
+          if grep -qE 'pygame/(_freetype|midi|freetype)[^/]*\.so' "$RUNNER_TEMP/whl.txt"; then echo "::warning::unexpected freetype/midi module in the wheel"; fi
+          for pair in font:libSDL2_ttf.so imageext:libSDL2_image.so mixer:libSDL2_mixer.so mixer_music:libSDL2_mixer.so; do
+            m="${pair%%:*}"; l="${pair##*:}"
+            f="$(ls "$tmp"/pygame/$m.cpython-313*.so | sed -n 1p)"
+            d="$("$readelf" -d "$f")"
+            grep -q "NEEDED.*$l" <<< "$d" || { echo "::error::pygame.$m does not depend on $l"; exit 1; }
+          done
 
       - name: Build debug APK
         env:
@@ -256,7 +268,7 @@ jobs:
           libs="$(grep 'lib/arm64-v8a/' "$RUNNER_TEMP/apk.txt" || true)"
           missing=""
           # pygame (SDL2 window + glue) and the AI library (libyfeellm and its dependencies) in the same APK
-          for l in libSDL2.so libyfeepg.so libyfeellm.so; do
+          for l in libSDL2.so libSDL2_ttf.so libSDL2_image.so libSDL2_mixer.so libyfeepg.so libyfeellm.so; do
             grep -q "/$l\$" <<< "$libs" || missing="$missing $l"
           done
           if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
@@ -269,7 +281,7 @@ jobs:
           done
           [ -z "$missing" ] || { echo "::error::Missing in the APK (lib/arm64-v8a):$missing"; exit 1; }
           # exactly one libSDL2 in the whole APK (a second copy breaks the window)
-          n="$(grep -c 'libSDL2' "$RUNNER_TEMP/apk.txt" || true)"
+          n="$(grep -c '/libSDL2\.so$' "$RUNNER_TEMP/apk.txt" || true)"
           [ "$n" = 1 ] || { echo "::error::expected one libSDL2 in the APK, found $n"; exit 1; }
           # Python demos and runner (assets of the :pygame module)
           for f in assets/pygame/pg_runner.py assets/pygame/pgkit.py assets/pygame/demos/01_square.py; do
@@ -289,6 +301,10 @@ jobs:
           fi
           echo "pygame modules found in $found:"
           unzip -l "$found" > "$RUNNER_TEMP/inner.txt"
+          for m in font imageext mixer mixer_music; do
+            grep -qE "pygame/$m\.cpython-313[^/]*\.so" "$RUNNER_TEMP/inner.txt" || { echo "::error::pygame.$m (media module) is not in the Chaquopy packages of the APK"; exit 1; }
+          done
+          grep -q 'pygame/freesansbold\.ttf' "$RUNNER_TEMP/inner.txt" || echo "::warning::pygame/freesansbold.ttf was not found in the Chaquopy packages of the APK"
           grep -E 'pygame/(base|display|event|draw|transform|_sdl2/touch)[^/]*\.so' "$RUNNER_TEMP/inner.txt" || true
           # manifest: the activity in its own process (warning only)
           aapt2="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)"

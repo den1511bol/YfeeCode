@@ -1,13 +1,22 @@
 # YfeeCode pygame prototype — developer: @yfeeeee
-"""Small helpers for pygame demos that work WITHOUT pygame.font / mixer / image (they are not built in the prototype).
+"""Small helpers for pygame demos. The native build has pygame.font (SDL_ttf), pygame.image (SDL_image, stb: PNG/JPG/BMP/GIF) and
+pygame.mixer (SDL_mixer: WAV/OGG/MP3/FLAC); it has NO pygame.freetype, pygame.midi and numpy. Every helper degrades gracefully, so a demo
+keeps working when a media module is missing (set env PG_NO_MEDIA=1 to test that on a desktop).
 
   open_screen()          fullscreen window on Android, a normal window elsewhere
   max_frames()           frame limit from env PG_FRAMES (0 = unlimited): used by tests on a desktop
   pointer_events(events) taps and mouse in one stream: ("down" | "move" | "up", x, y) in pixels
-  draw_text(...)         text from a built-in 5x7 bitmap font (Latin letters, digits, punctuation; Russian shows as ?)
+  draw_text(...)         text: real font (pygame.font, Russian works) when available, else the built-in 5x7 bitmap font (Latin only)
+  font_ok(), get_font(size, path=None), default_font_path()   pygame.font helpers (Font objects are cached)
+  image_ok(), media_path(name)                                pygame.image availability, files from the media folder next to pgkit.py
+  audio_ok(), tone_sound(freq, ms), wav_bytes(freq, ms)       pygame.mixer without numpy: WAV built in memory
 """
+import io
+import math
 import os
+import struct
 import sys
+import wave
 
 import pygame
 
@@ -68,12 +77,141 @@ def wants_quit(e):
     return e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key in (pygame.K_ESCAPE, getattr(pygame, "K_AC_BACK", -1)))
 
 
+def media_disabled():
+    """PG_NO_MEDIA=1 pretends that font, image and mixer are missing (tests of the fallbacks on a desktop)."""
+    return os.environ.get("PG_NO_MEDIA", "") not in ("", "0")
+
+
+_font_state = {"ok": None}
+_fonts = {}
+
+
+def font_ok():
+    """True when pygame.font can be used (initialised on the first call)."""
+    if media_disabled():
+        return False
+    if _font_state["ok"] is None:
+        try:
+            import pygame.font
+
+            pygame.font.init()
+            _font_state["ok"] = bool(pygame.font.get_init())
+        except Exception:
+            _font_state["ok"] = False
+    return _font_state["ok"]
+
+
+def default_font_path():
+    """File of the font that pygame.font.Font(None) uses (freesansbold.ttf, it has Latin and Cyrillic), or None."""
+    p = os.path.join(os.path.dirname(os.path.abspath(pygame.__file__)), "freesansbold.ttf")
+    return p if os.path.isfile(p) else None
+
+
+def get_font(size, path=None, bold=False):
+    """pygame.font.Font(path or None, size) from a cache; None when pygame.font is missing or the file cannot be opened."""
+    if not font_ok():
+        return None
+    key = (path, int(size), bold)
+    if key not in _fonts:
+        try:
+            f = pygame.font.Font(path, max(6, int(size)))
+            if bold:
+                f.set_bold(True)
+        except Exception:
+            f = None
+        _fonts[key] = f
+    return _fonts[key]
+
+
+def image_ok():
+    """True when pygame.image can load and save PNG/JPG (SDL_image is built in)."""
+    if media_disabled():
+        return False
+    try:
+        import pygame.image
+
+        return bool(pygame.image.get_extended())
+    except Exception:
+        return False
+
+
+def media_path(name):
+    """Path of a file from the media folder (filesDir/pygame/media on the phone)."""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "media", name)
+
+
+_audio_state = {"ok": None}
+
+
+def audio_ok():
+    """True when the mixer is initialised (22050 Hz, 16 bit, mono). False when there is no audio device: never raises."""
+    if media_disabled():
+        return False
+    if _audio_state["ok"] is None:
+        try:
+            import pygame.mixer
+
+            if not pygame.mixer.get_init():
+                pygame.mixer.pre_init(22050, -16, 1, 512)
+                pygame.mixer.init()
+            _audio_state["ok"] = bool(pygame.mixer.get_init())
+        except Exception as e:
+            print("[audio] mixer is not available: %s" % (e,))
+            _audio_state["ok"] = False
+    return _audio_state["ok"]
+
+
+def wav_bytes(freq, ms=250, volume=0.5, rate=22050):
+    """A sine tone (with a short fade in/out) as the bytes of a mono 16-bit WAV file. No numpy needed."""
+    n = int(rate * ms / 1000)
+    fade = max(1, min(n // 4, int(rate * 0.01)))
+    amp = int(32767 * max(0.0, min(1.0, volume)))
+    frames = bytearray()
+    for i in range(n):
+        env = min(1.0, i / fade, (n - 1 - i) / fade)
+        frames += struct.pack("<h", int(amp * env * math.sin(2 * math.pi * freq * i / rate)))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
+def tone_sound(freq, ms=250, volume=0.5):
+    """pygame.mixer.Sound with a sine tone, or None when audio is unavailable."""
+    if not audio_ok():
+        return None
+    try:
+        return pygame.mixer.Sound(file=io.BytesIO(wav_bytes(freq, ms, volume)))
+    except Exception as e:
+        print("[audio] cannot create the sound: %s" % (e,))
+        return None
+
+
+def _px(scale):
+    """Font height in pixels for a text `scale` (scale 1 = the 7 px high bitmap font, a line takes 9 * scale)."""
+    return 8 * scale
+
+
 def text_size(text, scale=3):
+    f = get_font(_px(scale))
+    if f is not None:
+        return f.size(str(text))
     return len(text) * 6 * scale, 7 * scale
 
 
-def draw_text(surface, text, pos, color=(255, 255, 255), scale=3):
-    """Draws text with the bitmap font; lower case is drawn as upper case, unknown characters as ?."""
+def draw_text(surface, text, pos, color=(255, 255, 255), scale=3, bitmap=False):
+    """Draws text. With pygame.font: the real font (any language the font has, Russian included); otherwise (or bitmap=True)
+    the 5x7 bitmap font: lower case is drawn as upper case, unknown characters as ?."""
+    f = None if bitmap else get_font(_px(scale))
+    if f is not None:
+        try:
+            surface.blit(f.render(str(text), True, color), pos)
+            return
+        except Exception:
+            pass  # a font error must not kill the demo: fall back to the bitmap font
     x, y = pos
     for ch in text.upper():
         g = GLYPHS.get(ch) or GLYPHS["?"]

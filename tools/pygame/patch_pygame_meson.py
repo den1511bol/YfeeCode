@@ -4,6 +4,9 @@
 
 1) Disabled features (image/mixer/font/freetype/midi) become a real not-found dependency. In 2.5.8 the fallback
    declare_dependency() is always "found", so SDL_mixer.h etc. were still required even with -Dmixer=disabled.
+   The media features (font, image, mixer) are turned on by the wheel options (-Dfont=enabled -Dimage=enabled -Dmixer=enabled): then meson
+   finds SDL2_ttf, SDL2_image and SDL2_mixer (headers in <prefix>/include/SDL2, libs in <prefix>/lib) with cc.find_library, no extra patch.
+   freetype and midi stay disabled (no pygame.freetype / pygame.midi). pygame/freesansbold.ttf is installed by src_py/meson.build.
 2) Android: removes the error() that forbids it and, instead of the build machine's /usr and /usr/local, searches the SDL2
    install prefix given in the environment variable YFEE_SDL_PREFIX (include/, include/SDL2, lib/).
 

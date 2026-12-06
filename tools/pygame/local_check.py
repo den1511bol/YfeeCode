@@ -2,13 +2,17 @@
 # YfeeCode pygame prototype — developer: @yfeeeee
 """Local check of the pygame prototype on a desktop Linux (no Android needed): SDL_VIDEODRIVER=dummy.
 
-  pip install pygame-ce==2.5.8        (the PyPI wheel has font/mixer; the Android build has not, the demos must not need them)
-  python3 tools/pygame/local_check.py [--sdist DIR_OR_TARBALL] [--no-patch]
+  pip install pygame-ce==2.5.8        (the PyPI wheel has font/image/mixer like the Android build; it has freetype/midi, the Android build has not)
+  python3 tools/pygame/local_check.py [--sdist DIR_OR_TARBALL] [--no-patch] [--sdl-prefix PREFIX]
 
 Checks: 1) syntax check (compile) of all Python files of the prototype; 2) patch_pygame_meson.py applies to the pygame-ce sdist
 (downloaded from PyPI, or --sdist) and is idempotent; 3) every demo from pygame/src/main/assets/pygame/demos runs ~120 frames
 through pg_runner.run() with injected taps (FINGERDOWN/MOUSEBUTTONDOWN), draws a non-uniform picture and exits cleanly;
-4) a broken script ends with a traceback in the log, [done] crashed and an error screen, without hanging."""
+4) a broken script ends with a traceback in the log, [done] crashed and an error screen, without hanging.
+5) media demos (04_text, 05_image, 06_sound) report their marker line ([text] ok ...) and, with PG_NO_MEDIA=1 (font/image/mixer
+pretend to be missing), every demo still runs to the end;
+6) with --sdl-prefix (a prefix with SDL2, SDL2_ttf, SDL2_image, SDL2_mixer built for the host): the patched meson.build configures and
+builds with a fake android cross file and -Dfont/-Dimage/-Dmixer=enabled -Dfreetype/-Dmidi=disabled (needs meson, ninja, gcc, cython)."""
 import argparse
 import glob
 import json
@@ -128,6 +132,45 @@ def check_patch(sdist_arg):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def check_meson(sdist_arg, prefix):
+    step("meson configure and build with SDL2_ttf/image/mixer (fake android cross file, host libs from %s)" % prefix)
+    for tool in ("meson", "ninja", "gcc", "cython"):
+        if not shutil.which(tool):
+            return fail("%s not found in PATH (needed for --sdl-prefix)" % tool)
+    tmp = tempfile.mkdtemp(prefix="pgmeson-")
+    try:
+        src = find_sdist_dir(sdist_arg, tmp)
+        if not src or not os.path.isfile(os.path.join(src, "meson.build")):
+            return fail("pygame-ce sdist not found (use --sdist DIR_OR_TARBALL)")
+        work = os.path.join(tmp, "work")
+        shutil.copytree(src, work)
+        subprocess.run([sys.executable, os.path.join(HERE, "patch_pygame_meson.py"), os.path.join(work, "meson.build")], check=True,
+                       capture_output=True)
+        cross = os.path.join(tmp, "cross.ini")
+        native = os.path.join(tmp, "native.ini")
+        with open(cross, "w") as f:
+            f.write("[binaries]\nc = 'gcc'\npython = '%s'\n[host_machine]\nsystem = 'android'\ncpu_family = 'x86_64'\ncpu = 'x86_64'\nendian = 'little'\n" % sys.executable)
+        with open(native, "w") as f:
+            f.write("[binaries]\nc = 'gcc'\ncython = '%s'\n" % shutil.which("cython"))
+        env = dict(os.environ, YFEE_SDL_PREFIX=os.path.abspath(prefix))
+        build = os.path.join(tmp, "build")
+        r = subprocess.run(["meson", "setup", build, work, "--cross-file", cross, "--native-file", native, "-Dimage=enabled", "-Dmixer=enabled",
+                            "-Dfont=enabled", "-Dfreetype=disabled", "-Dmidi=disabled", "-Dstripped=true"], env=env, capture_output=True, text=True)
+        if r.returncode != 0:
+            return fail("meson setup:\n" + (r.stdout + r.stderr)[-1500:])
+        r = subprocess.run(["ninja", "-C", build], env=env, capture_output=True, text=True)
+        if r.returncode != 0:
+            return fail("ninja:\n" + (r.stdout + r.stderr)[-1500:])
+        sos = {os.path.basename(p).split(".")[0] for p in glob.glob(os.path.join(build, "src_c", "*.so"))}
+        want = {"font", "imageext", "mixer", "mixer_music"}
+        print("modules:", ", ".join(sorted(sos & (want | {"_freetype", "pypm"}))))
+        if not want <= sos or "_freetype" in sos or "pypm" in sos:
+            return fail("unexpected set of modules: missing %s, unwanted %s" % (sorted(want - sos), sorted(sos & {"_freetype", "pypm"})))
+        return True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run_child(script, log, extra_env=None):
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
     env.update(extra_env or {})
@@ -135,9 +178,25 @@ def run_child(script, log, extra_env=None):
                           text=True, timeout=60)
 
 
+# marker line that a media demo prints to the log when its media module works
+MEDIA_MARKERS = {"04_text.py": "[text] ok", "05_image.py": "[image] ok", "06_sound.py": "[sound] ok"}
+
+
+def media_available():
+    """pygame.font, pygame.image (extended: PNG/JPG) and pygame.mixer can be used in this Python."""
+    code = ("import os; os.environ['SDL_VIDEODRIVER']='dummy'; os.environ['SDL_AUDIODRIVER']='dummy'; import pygame, pygame.font, pygame.image, pygame.mixer;"
+            "pygame.font.init(); assert pygame.image.get_extended(); pygame.mixer.init()")
+    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, PYGAME_HIDE_SUPPORT_PROMPT="1"))
+    return r.returncode == 0
+
+
 def check_demos():
     step("demos (dummy video driver, 120 frames, injected taps)")
     ok = True
+    has_media = media_available()
+    if not has_media:
+        print("note: this pygame has no font/image/mixer, media markers are not checked")
     tmp = tempfile.mkdtemp(prefix="pgdemo-")
     try:
         demos = sorted(glob.glob(os.path.join(ASSETS, "demos", "*.py")))
@@ -153,10 +212,23 @@ def check_demos():
             if good and colors < 2:
                 good = False
                 text += "\n(picture is uniform: nothing drawn)"
+            marker = MEDIA_MARKERS.get(os.path.basename(d))
+            if good and marker and has_media and marker not in text:
+                good = False
+                text += "\n(marker %r not found in the log)" % marker
             print("%-24s %s  %s" % (os.path.basename(d), "ok" if good else "FAIL", res[0] if res else ""))
             if not good:
                 ok = False
                 print(text[-800:], r.stderr[-800:])
+            # the same demo when font / image / mixer are "missing": it must still run to the end
+            log2 = log + ".nomedia"
+            r2 = run_child(d, log2, {"PG_FRAMES": "40", "PG_NO_MEDIA": "1"})
+            text2 = open(log2, encoding="utf-8").read() if os.path.exists(log2) else ""
+            good2 = r2.returncode == 0 and "[done] exit 0" in text2 and "Traceback" not in text2
+            print("%-24s %s  (PG_NO_MEDIA=1)" % (os.path.basename(d), "ok" if good2 else "FAIL"))
+            if not good2:
+                ok = False
+                print(text2[-800:], r2.stderr[-800:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return ok
@@ -185,6 +257,7 @@ def check_crash():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sdist", help="pygame-ce sdist: extracted folder or .tar.gz (default: download from PyPI)")
+    ap.add_argument("--sdl-prefix", help="host prefix with SDL2, SDL2_ttf, SDL2_image, SDL2_mixer: also run the meson configure/build check")
     ap.add_argument("--no-patch", action="store_true", help="skip the meson.build patch check (no network)")
     a = ap.parse_args()
     try:
@@ -195,6 +268,8 @@ def main():
     results = [check_compile()]
     if not a.no_patch:
         results.append(check_patch(a.sdist))
+    if a.sdl_prefix:
+        results.append(check_meson(a.sdist, a.sdl_prefix))
     results.append(check_demos())
     results.append(check_crash())
     print("RESULT:", "ALL OK" if all(results) else "FAILED")

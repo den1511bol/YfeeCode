@@ -32,8 +32,13 @@ def _hint(e):
     low = msg.lower()
     if isinstance(e, ModuleNotFoundError) and getattr(e, "name", "") == "pygame":
         return "pygame-ce не найден: приложение собрано без колеса pygame."
+    name = getattr(e, "name", "") or ""
+    if isinstance(e, ModuleNotFoundError) and (name in ("numpy", "pygame.freetype", "pygame.midi", "pygame._freetype") or "freetype" in low or "midi" in low):
+        return "В этой сборке нет numpy, pygame.freetype и pygame.midi. Есть pygame.font (шрифты), image (картинки) и mixer (звук)."
     if "font" in low and ("not available" in low or "missingmodule" in low or "no module named" in low):
-        return "В этой сборке нет pygame.font, mixer и image: рисуй фигуры, текст через pgkit.draw_text."
+        return "pygame.font недоступен: рисуй текст через pgkit.draw_text (запасной битмап-шрифт) и проверяй pgkit.font_ok()."
+    if "mixer" in low and ("not initialized" in low or "no such device" in low or "unable to open" in low or "audio" in low):
+        return "Нет звука: вызови pygame.mixer.init() или pgkit.audio_ok() и не падай, если звука нет."
     if "video system not initialized" in low or "display surface quit" in low:
         return "Окно закрыто или не создано: вызови pygame.display.set_mode (pgkit.open_screen) до рисования."
     if isinstance(e, ModuleNotFoundError):

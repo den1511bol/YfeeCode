@@ -31,7 +31,8 @@ public class PygameActivity extends SDLActivity {
     @Override
     protected String[] getLibraries() {
         // the last entry is the library with SDL_main (see SDLActivity.getMainSharedObject)
-        return new String[] {"SDL2", "yfeepg"};
+        // order matters: SDL2 first, then the media libraries (NEEDED libSDL2.so of pygame.font/image/mixer is already loaded), then ours
+        return new String[] {"SDL2", "SDL2_ttf", "SDL2_image", "SDL2_mixer", "yfeepg"};
     }
 
     @Override

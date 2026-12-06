@@ -22,15 +22,15 @@
 | `settings.gradle.kts`, `app/build.gradle.kts` | флаг `yfeePygame`: `include(":pygame")`, колесо из `app/wheels`, `BuildConfig.PYGAME` |
 | `pygame/` | модуль-библиотека: `PygameActivity` (SDLActivity, `:pygame`), `PygameMenuActivity`, манифест |
 | `pygame/src/main/cpp/libyfeepg.c` | `SDL_main` -> JNI -> `PygameActivity.runPython` -> Chaquopy `pg_runner.run` |
-| `pygame/src/main/assets/pygame/` | `pg_runner.py` (лог, ошибка на экран), `pgkit.py` (касания, текст без font), `demos/` |
-| `pygame/sdl-java/`, `pygame/src/main/jniLibs/` | заполняет CI (`tools/pygame/build_native.sh`), в git не хранятся |
+| `pygame/src/main/assets/pygame/` | `pg_runner.py` (лог, ошибка на экран), `pgkit.py` (касания, текст, звук), `demos/`, `media/` |
+| `pygame/sdl-java/`, `pygame/src/main/jniLibs/` | заполняет CI (`tools/pygame/build_native.sh`: SDL2, SDL2_ttf, SDL2_image, SDL2_mixer, libyfeepg), в git не хранятся |
 | `tools/pygame/patch_pygame_meson.py` | патч `meson.build` pygame-ce 2.5.8 (Android, отключённые фичи) |
 | `tools/pygame/local_check.py` | локальная проверка на x86 Linux без Android |
 | `.github/workflows/pygame-proto.yml` | сборка SDL2, колеса, APK и проверка списка `.so` |
 
 ## Локальная проверка
 `pip install pygame-ce==2.5.8 && python3 tools/pygame/local_check.py` (`SDL_VIDEODRIVER=dummy` ставится сам; `--sdist` и `--no-patch` для офлайна).
-Демо не используют `pygame.font/mixer/image`: в прототипе они отключены, текст рисует `pgkit.draw_text` (латиница, цифры).
+Шрифты, картинки и звук: см. [MEDIA.md](MEDIA.md). Демо 04-06 проверяются по маркерам в логе, и все демо ещё раз с `PG_NO_MEDIA=1` (font/image/mixer "отсутствуют").
 
 ## Жизненный цикл окна
 - `PygameActivity` работает в процессе `:pygame`. Её `onDestroy` завершает процесс (`killProcess`), в том числе при смене конфигурации
