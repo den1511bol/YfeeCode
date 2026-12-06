@@ -396,14 +396,15 @@ fun FilesScreen(
             }
         )
     }
+    val tplCtx = LocalContext.current
     if (dialog == "tpl") {
         AlertDialog(
             onDismissRequest = { dialog = null },
             confirmButton = {},
             title = { Text("Новый файл из шаблона") },
             text = {
-                Column {
-                    Templates.all.forEach { t ->
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Templates.visible().forEach { t ->
                         TextButton(onClick = { chosen = t; dialog = "tplname" }) { Text(t.title) }
                     }
                 }
@@ -415,7 +416,7 @@ fun FilesScreen(
             title = "Имя файла", initial = chosen!!.fileName,
             onCancel = { dialog = null },
             onOk = { name ->
-                val f = store.create(dir, name, chosen!!.body)
+                val f = store.create(dir, name, Templates.text(tplCtx, chosen!!))
                 dialog = null; tick++; onOpen(f, null)
             }
         )
@@ -684,7 +685,8 @@ fun EditorScreen(
                 confirmButton = { TextButton(onClick = { gfxLogOpen = false }) { Text("Закрыть") } },
                 title = { Text("Лог графики") },
                 text = {
-                    Text(logText.ifEmpty { "(лог пуст)" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                    val why = remember { Hints.pygameLogHint(logText) }
+                    Text((if (why != null) "💡 $why\n\n" else "") + logText.ifEmpty { "(лог пуст)" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
                         modifier = Modifier.verticalScroll(rememberScrollState()))
                 }
             )

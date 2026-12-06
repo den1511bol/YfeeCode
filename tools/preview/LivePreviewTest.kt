@@ -63,6 +63,9 @@ fun main() {
     check("comment", !LP.isPygameSource("# import pygame"))
     check("pygamex", !LP.isPygameSource("import pygamex"))
     check("empty", !LP.isPygameSource(""))
+    check("import pgame", LP.isPygameSource("import pgame\nprint(1)"))
+    check("from pgame", LP.isPygameSource("from pgame import Game, Scene"))
+    check("pgamex", !LP.isPygameSource("import pgamex"))
 
     // baseline: opening a file is not an edit
     run {

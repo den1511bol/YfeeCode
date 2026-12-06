@@ -196,9 +196,9 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
             return h
         }
 
-        private val pygameImport = Regex("""(?m)^[ \t]*(?:from[ \t]+pygame\b|import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*pygame\b)""")
+        private val pygameImport = Regex("""(?m)^[ \t]*(?:from[ \t]+(?:pygame|pgame)\b|import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*(?:pygame|pgame)\b)""")
 
-        /** Does the source import pygame (a candidate for the graphics run). */
+        /** Does the source import pygame or pgame (the YfeeCode game engine; always graphics). */
         fun isPygameSource(text: String): Boolean = pygameImport.containsMatchIn(text)
     }
 }
