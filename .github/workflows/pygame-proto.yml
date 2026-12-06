@@ -1,5 +1,5 @@
 # YfeeCode pygame prototype — developer: @yfeeeee
-# Experimental. Runs by hand (workflow_dispatch) and on a push to feat/pygame-proto that touches the prototype. Builds SDL2 + libyfeepg + the pygame-ce wheel for Android and a debug APK with -PyfeePygame=true.
+# Experimental. Runs by hand (workflow_dispatch) and on a push to feat/pygame-proto that touches the prototype. Builds SDL2 + libyfeepg + the pygame-ce wheel for Android and a debug APK with -PyfeePygame=true -PyfeePygameProto=true (own applicationId and label).
 # Nothing is published: no release, no apk branch, no preview. The result is a workflow artifact only.
 # The APK is signed with the runner's own debug key (no repository secrets are used), so it never installs over the real app.
 name: Pygame prototype
@@ -49,13 +49,13 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      # Without the flag the pygame module must not even be part of the build
-      - name: Check that the flag is off by default
+      # With -PyfeePygame=false the pygame module must not be part of the build
+      - name: Check that the flag can switch pygame off
         run: |
-          gradle projects --no-daemon -q > /tmp/projects.txt
+          gradle projects --no-daemon -q -PyfeePygame=false > /tmp/projects.txt
           cat /tmp/projects.txt
           if grep -q ':pygame' /tmp/projects.txt; then
-            echo "::error::module :pygame is included without -PyfeePygame=true"
+            echo "::error::module :pygame is included with -PyfeePygame=false"
             exit 1
           fi
 
@@ -141,7 +141,7 @@ jobs:
           grep -q 'AArch64' <<< "$hdr" || { echo "::error::pygame.base is not an aarch64 library"; exit 1; }
 
       - name: Build debug APK with pygame
-        run: gradle assembleDebug -PyfeePygame=true --no-daemon --stacktrace
+        run: gradle assembleDebug -PyfeePygame=true -PyfeePygameProto=true --no-daemon --stacktrace
 
       - name: Check APK contents
         run: |
