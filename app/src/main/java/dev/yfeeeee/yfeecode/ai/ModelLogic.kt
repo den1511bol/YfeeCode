@@ -8,8 +8,29 @@ object ModelLogic {
     /** Phones with less RAM than this (MB, as reported by ActivityManager) get the small 0.5B model. */
     const val SMALL_MODEL_RAM_MB = 3500L
 
-    /** Free space needed before a download: file size plus 10% reserve. */
+    /** Free space needed before a download: file size plus 10% reserve, but not less than [SPACE_MIN_RESERVE] extra. */
     const val SPACE_FACTOR = 1.1
+    const val SPACE_MIN_RESERVE = 512L * 1048576L
+
+    /** Models above this size are never fetched silently: a confirmation dialog with the size comes first. */
+    const val BIG_BYTES = 500L * 1048576L
+
+    /** Auto-download (no user tap) is limited to models up to this size; bigger ones need the "Download" button. */
+    const val AUTO_MAX_BYTES = 2L * 1073741824L
+
+    /** RAM the OS and other apps keep for themselves: a model fits only if total RAM covers [ramNeededMb] plus this. */
+    const val OS_HEADROOM_MB = 1200L
+
+    /** Hard floor for loading: below it the process would be killed by the low-memory killer, so the load is refused. */
+    const val LOAD_HEADROOM_MB = 500L
+
+    /** Context window sizes: tiny phone / 0.5B, normal, and 7B on phones with a lot of RAM. */
+    const val CTX_SMALL = 2048
+    const val CTX_NORMAL = 4096
+    const val CTX_LARGE = 6144
+
+    /** Total RAM (MB, as ActivityManager reports it) from which the 7B model gets the larger window. */
+    const val LARGE_CTX_RAM_MB = 10000L
 
     // Values of android.app.DownloadManager.STATUS_* (copied so this file stays free of Android).
     const val ST_PENDING = 1
@@ -25,7 +46,111 @@ object ModelLogic {
 
     fun needsSmallModel(totalMemMb: Long): Boolean = totalMemMb in 1 until SMALL_MODEL_RAM_MB
 
-    fun neededBytes(modelSize: Long): Long = (modelSize * SPACE_FACTOR).toLong()
+    fun neededBytes(modelSize: Long): Long = maxOf((modelSize * SPACE_FACTOR).toLong(), modelSize + SPACE_MIN_RESERVE)
+
+    /** Estimated RAM in MB: file * 1.15 (mapped weights and buffers) + KV cache of [nCtx] tokens. */
+    fun ramNeededMb(fileBytes: Long, kvBytesPerToken: Long, nCtx: Int): Long =
+        (fileBytes * 1.15 / 1048576.0 + kvBytesPerToken.toDouble() * nCtx / 1048576.0).toLong()
+
+    /** The model is comfortable on this phone: total RAM covers the need plus the OS headroom (unknown RAM = 0 = assume yes). */
+    fun fitsRam(totalMb: Long, needMb: Long): Boolean = totalMb <= 0 || totalMb >= needMb + OS_HEADROOM_MB
+
+    /** Loading is allowed at all (a model that can never fit must not be mapped: the OS would kill the app). */
+    fun canLoad(totalMb: Long, needMb: Long): Boolean = totalMb <= 0 || totalMb >= needMb + LOAD_HEADROOM_MB
+
+    /**
+     * Context window for a model of [paramsB] billion parameters on a phone with [totalMb] RAM:
+     * 2048 for tiny models or weak phones, 6144 for 7B on 10+ GB, otherwise 4096.
+     */
+    fun ctxFor(paramsB: Double, totalMb: Long): Int = when {
+        paramsB < 1.0 || totalMb in 1 until SMALL_MODEL_RAM_MB -> CTX_SMALL
+        paramsB >= 7.0 && paramsB < 10.0 && totalMb >= LARGE_CTX_RAM_MB -> CTX_LARGE
+        else -> CTX_NORMAL
+    }
+
+    /** Threads: count of "big" cores (max frequency within 75% of the fastest), 2..6; without frequency data: cores - 2 within 2..4. */
+    fun pickThreads(maxFreqsKhz: List<Long>, cores: Int): Int {
+        val f = maxFreqsKhz.filter { it > 0 }
+        if (f.isEmpty()) return (cores - 2).coerceIn(2, 4)
+        val top = f.max()
+        return f.count { it * 4 >= top * 3 }.coerceIn(2, 6)
+    }
+
+    /** Old installs have no saved active model while a model is on disk: pin it, or a later bigger download would take over silently. */
+    fun shouldPinActive(modelId: String, anyReady: Boolean): Boolean = modelId.isEmpty() && anyReady
+
+    /** Fallback active model when the saved id is unknown: the biggest one on disk (id -> size), null = none on disk. */
+    fun biggestReady(readySizes: Map<String, Long>): String? = readySizes.maxByOrNull { it.value }?.key
+
+    /** One catalog row for the auto-pick: id and file size (the 14B never takes part: it is chosen by hand only). */
+    data class Pick(val id: String, val sizeBytes: Long)
+
+    /**
+     * Auto-pick by phone. Ladder (RAM in MB, thresholds sit below the nominal GB because the system reports less):
+     * >=7200 (8 GB and more, 12 GB included) -> 7B if there is room on disk else 3B, >=4600 (5 GB) -> 3B,
+     * >=2800 (3 GB) -> 1.5B, else 0.5B. [ladder] = ids from the biggest to the smallest as "7b", "3b", "1_5b", "0_5b" keys.
+     * A tier whose file is not on disk and does not fit into [freeBytes] is skipped for the next one down.
+     * [onDisk]: ids already downloaded (they need no space).
+     */
+    fun pickId(totalMb: Long, freeBytes: Long, picks: Map<String, Pick>, onDisk: Set<String> = emptySet()): String {
+        val tiers = listOf("7b", "3b", "1_5b", "0_5b")
+        val start = when {
+            totalMb <= 0 -> 2 // unknown RAM: safe middle
+            totalMb >= 7200 -> 0 // 8 GB and more: 7B if the disk allows (and for 12 GB the same, 3B is the fallback)
+            totalMb >= 4600 -> 1
+            totalMb >= 2800 -> 2
+            else -> 3
+        }
+        var i = start
+        while (i < tiers.size - 1) {
+            val p = picks[tiers[i]]
+            if (p != null) {
+                val room = p.id in onDisk || freeBytes < 0 || freeBytes >= neededBytes(p.sizeBytes)
+                if (room) break
+            }
+            i++
+        }
+        return picks[tiers[i]]?.id ?: picks[tiers.last()]?.id ?: ""
+    }
+
+    /** Offer a bigger model once: the active model is smaller than the one picked for the phone, and the offer was not shown. */
+    fun shouldOfferUpgrade(activeParamsB: Double, recommendedParamsB: Double, recommendedOnDisk: Boolean, shown: Boolean): Boolean =
+        !shown && !recommendedOnDisk && activeParamsB > 0 && recommendedParamsB > activeParamsB
+
+    /** What the user must be asked before a download starts. */
+    enum class Confirm { NONE, BIG, MOBILE_BIG, NO_WIFI, NO_SPACE }
+
+    /**
+     * Dialog before the download. [onWifi]: Wi-Fi (or Ethernet) is the active network now. [free]: free bytes (-1 = unknown).
+     * NO_SPACE wins; NO_WIFI = "Wi-Fi-only is on, but there is no Wi-Fi: download over mobile data?" (asked always);
+     * MOBILE_BIG = big file over mobile data; BIG = big file on Wi-Fi; small files start at once.
+     */
+    fun confirmKind(sizeBytes: Long, wifiOnly: Boolean, onWifi: Boolean, free: Long): Confirm = when {
+        free in 0 until neededBytes(sizeBytes) -> Confirm.NO_SPACE
+        wifiOnly && !onWifi -> Confirm.NO_WIFI
+        sizeBytes > BIG_BYTES && !onWifi -> Confirm.MOBILE_BIG
+        sizeBytes > BIG_BYTES -> Confirm.BIG
+        else -> Confirm.NONE
+    }
+
+    /** Over mobile data the request must allow it: when the user confirmed NO_WIFI / MOBILE_BIG, or Wi-Fi-only is off. */
+    fun requestWifiOnly(wifiOnlySetting: Boolean, confirmedMobile: Boolean): Boolean = wifiOnlySetting && !confirmedMobile
+
+    fun confirmTitle(sizeBytes: Long): String = "Скачать " + formatSize(sizeBytes) + "?"
+
+    fun confirmText(k: Confirm, sizeBytes: Long, free: Long): String = when (k) {
+        Confirm.NO_SPACE -> noSpaceMessage(sizeBytes) + (if (free >= 0) ", свободно " + formatSize(free) else "") + ". Освободите место и повторите."
+        Confirm.NO_WIFI -> "Wi-Fi нет. Скачать по мобильной сети? Это может потратить трафик (" + formatSize(sizeBytes) + ")."
+        Confirm.MOBILE_BIG -> "Скачать " + formatSize(sizeBytes) + " по мобильной сети? Это может потратить трафик."
+        Confirm.BIG -> "Файл большой (" + formatSize(sizeBytes) + "). Загрузка продолжится в фоне и докачается после обрыва сети."
+        Confirm.NONE -> ""
+    }
+
+    const val LOAD_HINT = "Загрузка модели может занять до минуты"
+
+    fun loadFailMessage(title: String, smallerTitle: String?, outOfMemory: Boolean): String =
+        "Не удалось загрузить модель " + title + (if (outOfMemory) ": не хватает памяти." else ".") +
+            (if (smallerTitle != null) " Выберите модель поменьше: " + smallerTitle + " (Настройки, ИИ-помощник)." else "")
 
     /** "1,04 ГБ" (binary units, comma as decimal separator), below 1 GB: "468 МБ". */
     fun formatSize(bytes: Long): String {
@@ -92,8 +217,13 @@ object ModelLogic {
      */
     fun shouldAutoDownload(
         enabled: Boolean, autoDownload: Boolean, userOptOut: Boolean, busy: Boolean, ready: Boolean,
-        failCount: Int = 0, arm64: Boolean = true
-    ): Boolean = enabled && autoDownload && !userOptOut && !busy && !ready && arm64 && failCount < MAX_AUTO_FAILS
+        failCount: Int = 0, arm64: Boolean = true, sizeBytes: Long = 0L, onWifi: Boolean = true
+    ): Boolean = enabled && autoDownload && !userOptOut && !busy && !ready && arm64 && failCount < MAX_AUTO_FAILS &&
+        autoSizeAllowed(sizeBytes, onWifi)
+
+    /** Silent download: up to 2 GB, and above 500 MB only while Wi-Fi is the active network (no surprise mobile traffic). */
+    fun autoSizeAllowed(sizeBytes: Long, onWifi: Boolean): Boolean =
+        sizeBytes <= AUTO_MAX_BYTES && (sizeBytes <= BIG_BYTES || onWifi)
 
     /** Failure counter after one more failed download. */
     fun nextFailCount(c: Int): Int = if (c < 0) 1 else if (c >= 1000) c else c + 1
@@ -104,9 +234,13 @@ object ModelLogic {
     /** Manual start is ignored while a download is already running. */
     fun canStartManually(busy: Boolean): Boolean = !busy
 
-    /** Has the network type of the running download diverged from the current Wi-Fi-only setting? */
-    fun wifiChangeNeedsRestart(active: Boolean, startedWifiOnly: Boolean, wifiOnly: Boolean): Boolean =
-        active && startedWifiOnly != wifiOnly
+    /**
+     * A restart (new DownloadManager request, progress is lost) is offered only when it is really needed: the download was started
+     * Wi-Fi-only, now mobile data is allowed and it is stuck waiting for Wi-Fi. Anything else keeps running as it is
+     * (a request that allows mobile data survives network switches and resumes by itself).
+     */
+    fun wifiChangeNeedsRestart(active: Boolean, startedWifiOnly: Boolean, wifiOnly: Boolean, waitingWifi: Boolean = true): Boolean =
+        active && startedWifiOnly && !wifiOnly && waitingWifi
 
     /** Text for the progress line, e.g. "Загрузка 42% (460 МБ из 1,04 ГБ)". */
     fun progressText(percent: Int, bytes: Long, total: Long): String =

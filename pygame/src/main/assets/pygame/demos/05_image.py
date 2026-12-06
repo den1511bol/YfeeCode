@@ -58,6 +58,7 @@ angle, spin, zoom = 0.0, 60.0, 1.0
 unit = max(14, W // 28)
 
 while running:
+    W, H = screen.get_size()  # the window can change size (PiP, split screen)
     dt = clock.tick(60) / 1000.0
     events = pygame.event.get()
     for e in events:

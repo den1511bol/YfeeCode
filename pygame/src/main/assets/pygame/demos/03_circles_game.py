@@ -32,6 +32,7 @@ def spawn(g):
 
 game = new_game()
 while running:
+    W, H = screen.get_size()  # the window can change size (PiP, split screen)
     dt = clock.tick(60) / 1000.0
     events = pygame.event.get()
     for e in events:

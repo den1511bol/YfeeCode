@@ -13,12 +13,15 @@
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <!-- SDL2 window; own process: stopping = killing :pygame. Own task affinity: the editor starts it with NEW_TASK|LAUNCH_ADJACENT, so in
-             split screen it opens next to the editor instead of on top of it -->
+             split screen it opens next to the editor instead of on top of it. supportsPictureInPicture: Live Preview in a small corner window
+             (the activity enters PiP itself, see PygameActivity); configChanges lists size changes so entering/leaving PiP does not recreate it -->
         <activity
             android:name="dev.yfeeeee.yfeecode.pygame.PygameActivity"
             android:process=":pygame"
             android:taskAffinity="dev.yfeeeee.yfeecode.pygame"
             android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:excludeFromRecents="true"
             android:autoRemoveFromRecents="true"
             android:screenOrientation="portrait"

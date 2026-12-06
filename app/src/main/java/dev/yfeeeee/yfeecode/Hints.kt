@@ -27,7 +27,7 @@ object Hints {
         if (stack.isNotEmpty()) out += "Не закрыта скобка «${stack.last()}»"
 
         when (lang) {
-            Lang.PYTHON -> { pythonHints(cur, lines, cursorLine, out); pythonFile(code, out) }
+            Lang.PYTHON -> { pythonHints(cur, lines, cursorLine, out); pythonFile(code, out); pygameFile(code, out) }
             Lang.JS -> jsHints(cur, out)
             Lang.HTML -> htmlHints(code, out)
             Lang.CSS -> cssHints(cur, out)
@@ -77,6 +77,41 @@ object Hints {
             out += "await используется вне async def"
         if (Regex("""open\([^)]*\)""").containsMatchIn(code) && !code.contains("with open") && code.contains("write"))
             out += "Файл лучше открывать через with open(...) as f:"
+    }
+
+    /** Pygame и pgame: типичные ошибки по тексту файла (только если есть import pygame или pgame). Developer: @yfeeeee */
+    private fun pygameFile(code: String, out: MutableList<String>) {
+        if (!PgDocs.used(code)) return
+        val pgame = PgDocs.usesPgame(code)
+        if (pgame) {
+            if (code.contains("Scene") && !code.contains(".run(") && !code.contains(".push("))
+                out += "pgame: игра не запущена, в конце нужен Game(\"Название\").run(Main())"
+            if (Regex("""\btime\.sleep\(""").containsMatchIn(code))
+                out += "pgame: не используй sleep, считай время через dt в update или Scene.after"
+        }
+        if (Regex("""\bset_mode\(""").containsMatchIn(code)) {
+            if (!Regex("""\binit\(""").containsMatchIn(code))
+                out += "pygame: нет pygame.init() до set_mode (video system not initialized)"
+            if (!code.contains("display.flip") && !code.contains("display.update"))
+                out += "pygame: нет pygame.display.flip() в цикле, экран не обновится"
+            if (Regex("""(?m)^[ \t]*while\b""").containsMatchIn(code) && !Regex("""event\.(get|poll|pump|wait)\(""").containsMatchIn(code))
+                out += "pygame: в цикле нет pygame.event.get(), окно зависнет и не закроется"
+        }
+        if (Regex("""time\.(delay|wait)\(""").containsMatchIn(code))
+            out += "pygame: вместо time.delay считай dt = clock.tick(60) / 1000 и двигай объекты на speed * dt"
+        if (Regex("""pygame\.(midi|freetype|surfarray|sndarray)\b|import numpy""").containsMatchIn(code))
+            out += "pygame в YfeeCode: midi, freetype, surfarray и numpy недоступны"
+    }
+
+    /** Объяснение типичной ошибки pygame по тексту лога графики (null, если нечего сказать). */
+    fun pygameLogHint(log: String): String? = when {
+        log.contains("video system not initialized") -> "Вызови pygame.init() до pygame.display.set_mode()."
+        log.contains("display Surface quit") -> "Окно уже закрыто: не рисуй после pygame.quit() и выходи из цикла по событию QUIT."
+        log.contains("No module named 'numpy'") || log.contains("No module named \"numpy\"") -> "numpy недоступен: используй обычные списки и math."
+        log.contains("No module named 'pgame'") -> "pgame лежит в assets приложения: запускай файл кнопкой ▶ в YfeeCode, а не из терминала."
+        log.contains("No such file or directory") && log.contains("png") -> "Картинка не найдена: положи файл рядом со скриптом или используй load_image с заглушкой."
+        log.contains("mixer not initialized") -> "Звук недоступен: вызови pygame.mixer.init() или используй sfx() из pgame (без аудио он молчит)."
+        else -> null
     }
 
     private fun cssHints(cur: String, out: MutableList<String>) {

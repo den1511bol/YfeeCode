@@ -132,6 +132,78 @@ def _run(cmd, cwd, timeout=RUN_TIMEOUT, limits=True):
         return 125, str(e)
 
 
+# ---------------------------------------------------------------- pgame (game engine of YfeeCode)
+PGAME_PY = os.environ.get("YFEE_PGAME") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
+                                                       "pygame", "src", "main", "assets", "pygame", "pgame.py")
+_PG = []
+
+
+def pgame_exports():
+    """Top-level public names of pgame.py (defs, classes, assignments, imports)."""
+    if not _PG:
+        import ast
+        names = set()
+        try:
+            tree = ast.parse(open(PGAME_PY, encoding="utf-8").read())
+        except Exception:
+            tree = ast.parse("")
+        for n in tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
+                names.add(n.name)
+            elif isinstance(n, ast.Assign):
+                for t in n.targets:
+                    for x in ast.walk(t):
+                        if isinstance(x, ast.Name):
+                            names.add(x.id)
+            elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                for a in n.names:
+                    names.add((a.asname or a.name).split(".")[0])
+        _PG.append(names)
+    return _PG[0]
+
+
+def pgame_unknown(code):
+    """Names the code takes from pgame (from pgame import X, pgame.X) that pgame.py does not define; [] when all exist."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    real, bad = pgame_exports(), []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module == "pgame":
+            bad += [a.name for a in n.names if a.name != "*" and a.name not in real]
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "pgame" and n.attr not in real:
+            bad.append(n.attr)
+    return bad
+
+
+def run_pgame(code):
+    """Runs a pgame game headless for 90 frames (Game.run is patched to stop); touches are simulated. -> (ok, message)."""
+    pre = ("import sys, os\nsys.path.insert(0, %r)\nimport pgame\n_o = pgame.Game.run\n"
+           "def _r(self, scene=None, frames=None, hook=None, fixed_dt=None):\n"
+           "    def h(g, n):\n        if n == 10: g.fake_touch('down', 100, 700, 1)\n        if n == 14: g.fake_touch('up', 100, 700, 1)\n"
+           "        if n == 30: g.fake_touch('down', 300, 700, 2); g.fake_touch('move', 400, 700, 2)\n"
+           "        if n == 40: g.fake_touch('up', 400, 700, 2)\n"
+           "    return _o(self, scene, frames=90, hook=h, fixed_dt=1 / 60)\n"
+           "pgame.Game.run = _r\n") % os.path.abspath(os.path.dirname(PGAME_PY))
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "game.py")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(pre + code + "\n")
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": d, "LANG": "C.UTF-8", "PYTHONIOENCODING": "utf-8",
+               "SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy", "PYGAME_HIDE_SUPPORT_PROMPT": "1"}
+        try:
+            r = subprocess.run([sys.executable, "-c", "import runpy,sys; sys.argv=['game.py']; runpy.run_path(%r, run_name='__main__')" % p],
+                               cwd=d, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60, preexec_fn=_limits)
+        except subprocess.TimeoutExpired:
+            return False, "timeout"
+    if r.returncode == 0:
+        return True, ""
+    tail = [l for l in (r.stdout + r.stderr).decode("utf-8", "replace").strip().splitlines() if l.strip()]
+    return False, (tail[-1][:160] if tail else "exit %d" % r.returncode)
+
+
 def bracket_balance_ok(code):
     stack, pairs = [], {")": "(", "]": "[", "}": "{"}
     for ch in code:
@@ -370,7 +442,7 @@ def score_task(task, resp):
     blocks = code_blocks(text)
     prose = prose_of(text)
     want_code = kind in ("generate",) or (kind == "edit" and task.get("action") != "explain") or \
-        any(k in ck for k in ("syntax", "must", "must_any", "forbid", "run", "same_code", "comments_ru", "tests_min"))
+        any(k in ck for k in ("syntax", "must", "must_any", "forbid", "run", "same_code", "comments_ru", "tests_min", "pgame", "run_pgame"))
     if kind == "chat":
         code = blocks[0][2].rstrip("\n") if blocks else ""
         code_all = "\n".join(b[2] for b in blocks)
@@ -412,6 +484,14 @@ def score_task(task, resp):
     for rx in ck.get("must_text", []):
         add("must_text:" + rx, re.search(rx, text, re.M) is not None, "not found in the answer")
 
+    if ck.get("pgame") and code.strip():
+        miss = pgame_unknown(code)
+        add("pgame_names", not miss, "unknown pgame names: " + ", ".join(miss[:6]))
+    if ck.get("run_pgame") and code.strip():
+        ok, msg = run_pgame(code)
+        add("run_pgame", ok, msg)
+    elif ck.get("run_pgame"):
+        add("run_pgame", False, "no code")
     if ck.get("same_code") and code.strip():
         ok, msg = same_code(lang, task["code"], code)
         add("same_code", ok, msg)

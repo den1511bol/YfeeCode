@@ -733,6 +733,213 @@
   }
  },
  {
+  "id": "game_catch",
+  "cat": "game",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "игра: сверху падают монеты, игрок двигает корзину джойстиком и ловит их, вверху счёт",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "pgame": true,
+   "run_pgame": true,
+   "forbid": [
+    "surfarray|sndarray|freetype",
+    "pygame\\.image\\.load|load_image\\(\\s*[\\\"']",
+    "pygame\\.mixer\\.Sound\\(\\s*[\\\"']",
+    "^\\s*import (requests|numpy)"
+   ],
+   "must": [
+    "from pgame import|import pgame",
+    "class \\w+\\(Scene\\)",
+    "def update\\(self, dt\\)",
+    "def draw\\(self, \\w+\\)",
+    "Joystick",
+    "\\.run\\(",
+    "[Ss]core|счёт|Счёт"
+   ]
+  }
+ },
+ {
+  "id": "game_snake",
+  "cat": "game",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "игра змейка: управление свайпами, еда растит змейку, рекорд сохраняется",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "pgame": true,
+   "run_pgame": true,
+   "forbid": [
+    "surfarray|sndarray|freetype",
+    "pygame\\.image\\.load|load_image\\(\\s*[\\\"']",
+    "pygame\\.mixer\\.Sound\\(\\s*[\\\"']",
+    "^\\s*import (requests|numpy)"
+   ],
+   "must": [
+    "from pgame import|import pgame",
+    "class \\w+\\(Scene\\)",
+    "on_swipe",
+    "def update\\(self, dt\\)",
+    "record\\(|data_set\\(|data_get\\(",
+    "\\.run\\("
+   ]
+  }
+ },
+ {
+  "id": "game_flappy",
+  "cat": "game",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "игра flappy: птица падает, тап подбрасывает вверх, между трубами нужно пролетать, счёт растёт",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "pgame": true,
+   "run_pgame": true,
+   "forbid": [
+    "surfarray|sndarray|freetype",
+    "pygame\\.image\\.load|load_image\\(\\s*[\\\"']",
+    "pygame\\.mixer\\.Sound\\(\\s*[\\\"']",
+    "^\\s*import (requests|numpy)"
+   ],
+   "must": [
+    "from pgame import|import pgame",
+    "class \\w+\\(Scene\\)",
+    "on_tap|on_touch",
+    "gravity|vy|grav",
+    "def update\\(self, dt\\)",
+    "\\.run\\("
+   ]
+  }
+ },
+ {
+  "id": "game_platformer",
+  "cat": "game",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "платформер: уровень из строк TileMap, герой Body бегает джойстиком и прыгает кнопкой, камера следует за героем",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "pgame": true,
+   "run_pgame": true,
+   "forbid": [
+    "surfarray|sndarray|freetype",
+    "pygame\\.image\\.load|load_image\\(\\s*[\\\"']",
+    "pygame\\.mixer\\.Sound\\(\\s*[\\\"']",
+    "^\\s*import (requests|numpy)"
+   ],
+   "must": [
+    "from pgame import|import pgame",
+    "TileMap\\(",
+    "Body\\(",
+    "Camera\\(",
+    "Joystick|DPad",
+    "TouchButton",
+    "\\.jump\\(",
+    "\\.run\\("
+   ]
+  }
+ },
+ {
+  "id": "game_shooter",
+  "cat": "game",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "шутер: корабль следует за пальцем, сам стреляет, сверху летят враги, при попадании враг исчезает, счёт растёт",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "pgame": true,
+   "run_pgame": true,
+   "forbid": [
+    "surfarray|sndarray|freetype",
+    "pygame\\.image\\.load|load_image\\(\\s*[\\\"']",
+    "pygame\\.mixer\\.Sound\\(\\s*[\\\"']",
+    "^\\s*import (requests|numpy)"
+   ],
+   "must": [
+    "from pgame import|import pgame",
+    "class \\w+\\(Scene\\)",
+    "Group\\(",
+    "Sprite\\(",
+    "on_touch|Joystick",
+    "def update\\(self, dt\\)",
+    "\\.run\\("
+   ]
+  }
+ },
+ {
+  "id": "game_menu",
+  "cat": "game",
+  "kind": "generate",
+  "lang": "python",
+  "prompt": "игра с меню: стартовая сцена с кнопкой «Играть», по нажатию открывается игровая сцена, где тап по экрану увеличивает счёт",
+  "checks": {
+   "syntax": "python",
+   "format": "code_only",
+   "pgame": true,
+   "run_pgame": true,
+   "forbid": [
+    "surfarray|sndarray|freetype",
+    "pygame\\.image\\.load|load_image\\(\\s*[\\\"']",
+    "pygame\\.mixer\\.Sound\\(\\s*[\\\"']",
+    "^\\s*import (requests|numpy)"
+   ],
+   "must": [
+    "from pgame import|import pgame",
+    "Button\\(",
+    "(?s)class \\w+\\(Scene\\).*class \\w+\\(Scene\\)",
+    "\\.(replace|push)\\(",
+    "\\.run\\("
+   ]
+  }
+ },
+ {
+  "id": "game_pygame",
+  "cat": "game",
+  "kind": "chat",
+  "lang": "python",
+  "prompt": "Напиши на чистом pygame простую игру: квадрат двигается стрелками, нужно собирать круги, счёт в углу.",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 8,
+   "syntax": "python",
+   "forbid": [
+    "pygame\\.image\\.load|surfarray"
+   ],
+   "must": [
+    "import pygame",
+    "pygame\\.init\\(\\)|pygame\\.display\\.set_mode",
+    "pygame\\.QUIT",
+    "while ",
+    "pygame\\.display\\.(flip|update)\\(\\)"
+   ]
+  }
+ },
+ {
+  "id": "game_save",
+  "cat": "game",
+  "kind": "chat",
+  "lang": "python",
+  "prompt": "Как в игре на pgame сохранять и показывать рекорд, чтобы он не пропадал после перезапуска? Покажи пример.",
+  "checks": {
+   "format": "chat",
+   "russian": true,
+   "prose_min": 8,
+   "syntax": "python",
+   "pgame": true,
+   "must": [
+    "from pgame import|import pgame",
+    "record\\(|data_set\\(",
+    "data_get\\(|load_data\\("
+   ]
+  }
+ },
+ {
   "id": "fim_py_loop",
   "cat": "fim",
   "kind": "fim",
