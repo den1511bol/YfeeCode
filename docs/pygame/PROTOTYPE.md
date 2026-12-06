@@ -1,0 +1,30 @@
+# Прототип pygame-ce в YfeeCode
+
+Разработчик: @yfeeeee · ветка `feat/pygame-proto` · основа: [RESEARCH.md](RESEARCH.md) (вариант B: процесс `:pygame`).
+
+**По умолчанию выключено.** Без `-PyfeePygame=true` модуль `:pygame` не входит в сборку, колесо не ставится, `BuildConfig.PYGAME = false`,
+кнопки в настройках нет. Редактор, `BotService`, запуск ботов, ИИ и обычный запуск Python не менялись.
+
+## Как включить
+1. CI: Actions → «Pygame prototype» → Run workflow (только ручной запуск, релизы не трогает). Артефакт `YfeeCode-pygame-proto-apk`.
+   APK подписан ключом раннера (секреты не используются), поэтому поверх обычной установки он не встанет: ставить рядом нельзя
+   (тот же applicationId), сначала удалить обычную версию или использовать как отдельное тестовое устройство.
+2. Локально (нужен NDK r27c): `ANDROID_NDK_PINNED=<ndk> tools/pygame/build_native.sh`, положить колесо pygame-ce
+   (`cp313-android_arm64_v8a`, тег `android_26_arm64_v8a`) в `app/wheels/`, затем `gradle assembleDebug -PyfeePygame=true`.
+3. В приложении: Настройки → «Pygame (эксп.)» → выбрать демо. Назад или «Стоп» закрывает окно, процесс `:pygame` завершается.
+
+## Что где
+| Путь | Назначение |
+|---|---|
+| `settings.gradle.kts`, `app/build.gradle.kts` | флаг `yfeePygame`: `include(":pygame")`, колесо из `app/wheels`, `BuildConfig.PYGAME` |
+| `pygame/` | модуль-библиотека: `PygameActivity` (SDLActivity, `:pygame`), `PygameMenuActivity`, манифест |
+| `pygame/src/main/cpp/libyfeepg.c` | `SDL_main` -> JNI -> `PygameActivity.runPython` -> Chaquopy `pg_runner.run` |
+| `pygame/src/main/assets/pygame/` | `pg_runner.py` (лог, ошибка на экран), `pgkit.py` (касания, текст без font), `demos/` |
+| `pygame/sdl-java/`, `pygame/src/main/jniLibs/` | заполняет CI (`tools/pygame/build_native.sh`), в git не хранятся |
+| `tools/pygame/patch_pygame_meson.py` | патч `meson.build` pygame-ce 2.5.8 (Android, отключённые фичи) |
+| `tools/pygame/local_check.py` | локальная проверка на x86 Linux без Android |
+| `.github/workflows/pygame-proto.yml` | сборка SDL2, колеса, APK и проверка списка `.so` |
+
+## Локальная проверка
+`pip install pygame-ce==2.5.8 && python3 tools/pygame/local_check.py` (`SDL_VIDEODRIVER=dummy` ставится сам; `--sdist` и `--no-patch` для офлайна).
+Демо не используют `pygame.font/mixer/image`: в прототипе они отключены, текст рисует `pgkit.draw_text` (латиница, цифры).
