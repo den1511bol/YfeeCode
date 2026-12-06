@@ -235,7 +235,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
     var round by remember { mutableIntStateOf(0) }
-    val ext = when (c.id) { "py", "bots" -> "py"; "js" -> "js"; "html" -> "html"; "css" -> "css"; "cpp" -> "cpp"; "cs" -> "cs"; else -> "txt" }
+    val ext = when (c.id) { "py", "bots", "games" -> "py"; "js" -> "js"; "html" -> "html"; "css" -> "css"; "cpp" -> "cpp"; "cs" -> "cs"; else -> "txt" }
     // fresh state for each exercise; "find the mistake" exercises start with the broken line
     val state = remember(c.id, round) {
         EditorState(java.io.File(ctx.cacheDir, "learn_answer.$ext"), queue.firstOrNull()?.prefill ?: "", autoTag = false, smartBackspace = true)
@@ -253,7 +253,7 @@ private fun LessonRunner(c: Course, idx: Int, prog: Progress, onExit: () -> Unit
         val ok = when (ex.kind) {
             Kind.BUILD -> Checker.built(picked.map { ex.blocks[it] }, ex)
             Kind.CHOICE -> picked.firstOrNull()?.let { ex.blocks[it] == ex.answers[0] } == true
-            else -> Checker.typed(state.text, ex, python = c.id == "py" || c.id == "bots")
+            else -> Checker.typed(state.text, ex, python = c.id == "py" || c.id == "bots" || c.id == "games")
         }
         result = ok
         if (ok) solved++ else { mistakes++; missed.add(ex.prompt.lines().first().take(60)) }

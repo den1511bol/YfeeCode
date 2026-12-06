@@ -123,7 +123,7 @@ class Progress(ctx: Context) {
 
 object Courses {
     val all: List<Course> by lazy {
-        listOf(pythonCourse(), jsCourse(), htmlCourse(), cssCourse(), cppCourse(), csCourse(), botsCourse())
+        listOf(pythonCourse(), jsCourse(), htmlCourse(), cssCourse(), cppCourse(), csCourse(), botsCourse(), gamesCourse())
     }
 }
 
