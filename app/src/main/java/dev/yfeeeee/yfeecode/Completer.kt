@@ -244,7 +244,7 @@ object Completer {
             var k = j - 1
             if (j > 0 && text[j - 1] == '.') { while (k > 0 && (text[k - 1].isLetterOrDigit() || text[k - 1] == '_')) k-- }
             val owner = if (j > 1 && text[j - 1] == '.') text.substring(k, j - 1) else ""
-            val pg = PgDocs.lookup(obj, owner, text)?.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix } else null
+            val pg = PgDocs.lookup(obj, owner, text)?.filter { it.first.startsWith(prefix, ignoreCase = true) && it.first != prefix }
             if (!pg.isNullOrEmpty() || !hit.isNullOrEmpty())
                 return (pg.orEmpty().map { Suggestion(it.first + " — " + it.second, it.first) } + hit.orEmpty().map { Suggestion(it, it) }).take(14)
         }
