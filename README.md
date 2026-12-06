@@ -68,6 +68,14 @@
 - Локальная сборка: полный clone не нужен, достаточно закреплённого коммита: `mkdir -p app/src/main/cpp/llama.cpp && cd app/src/main/cpp/llama.cpp && git init && git remote add origin https://github.com/ggml-org/llama.cpp && git fetch --depth 1 origin $(cat ../LLAMA_COMMIT) && git checkout FETCH_HEAD`. Нужны Android NDK 26.3.11579264 и CMake 3.22.1. Без папки `llama.cpp` приложение собирается без нативной части и ИИ недоступен (приложение работает как раньше). Опция `-PyfeeLlamaStaticArm=true` собирает один универсальный CPU-бэкенд (медленнее, зато без риска падения на редких процессорах).
 - Ограничения: только arm64-v8a; маленькая модель ошибается, проверяйте код; ответы идут медленно на старых телефонах.
 
+## Графика pygame и Live Preview
+Нативный pygame-ce (SDL2) работает в отдельном процессе `:pygame`; входит в обычную сборку вместе с ИИ.
+- ▶ на файле с `import pygame` запускает его в графическом окне; для остальных Python-файлов — кнопка «Запустить как графику». Остановка и лог — кнопки рядом, окно всегда одно.
+- Live Preview: Настройки → «Графика / Live Preview» (по умолчанию выключен). Пауза после правки 3–120 с (по умолчанию 10): файл сохраняется и предпросмотр перезапускается; в разделённом экране окно открывается рядом, иначе появляется плашка «Обновить предпросмотр». Перед запуском проверяется синтаксис.
+- В pygame есть `font` (SDL_ttf, русский текст работает), `image` (SDL_image, stb: PNG/JPG/BMP/GIF) и `mixer` (SDL_mixer: WAV/OGG/MP3/FLAC). Нет `freetype`, `midi` и numpy. Демо: Настройки → «Демо Pygame» (текст, картинки, звук). Подробности: `docs/pygame/` (RESEARCH.md, PROTOTYPE.md, MEDIA.md).
+- Сборка: CI (`build.yml`) собирает SDL2, SDL2_ttf, SDL2_image, SDL2_mixer, `libyfeepg.so` и колесо pygame-ce до Gradle (`tools/pygame/build_native.sh`, `tools/pygame/patch_pygame_meson.py`). Локально без этих файлов модуль пропускается с предупреждением (графики нет). `-PyfeePygame=false` отключает модуль.
+- Тест логики Live Preview: `tools/preview/run_test.sh`.
+
 ## Ограничения
 - C++ и C# только редактируются (запуска нет).
 - Песочница модулей — упрощённая заглушка, не настоящий фреймворк.

@@ -12,6 +12,17 @@ val llamaCppReady = file("src/main/cpp/llama.cpp/CMakeLists.txt").exists()
 // -PyfeeLlamaStaticArm=true: one plain armv8-a CPU backend instead of runtime-selected variants (fallback, slower)
 val llamaStaticArm = (project.findProperty("yfeeLlamaStaticArm") as String?) == "true"
 
+// Native pygame (docs/pygame/RESEARCH.md): module :pygame (SDL2 activity in process :pygame), the pygame-ce wheel from app/wheels
+// (built by CI before Gradle) and BuildConfig.PYGAME. settings.gradle.kts includes :pygame by default when the native files and the
+// wheel exist; without them the build goes on without graphics (BuildConfig.PYGAME = false). Developer: @yfeeeee
+val pygameOn = findProject(":pygame") != null
+// -PyfeePygameProto=true (used only by .github/workflows/pygame-proto.yml): trial APK next to the working app
+val pygameProto = (project.findProperty("yfeePygameProto") as String?) == "true"
+val pygameWheel = file("wheels").listFiles { f -> f.name.startsWith("pygame_ce") && f.name.endsWith(".whl") }?.minByOrNull { it.name }
+if (pygameOn && pygameWheel == null) {
+    throw GradleException("module :pygame needs the pygame-ce wheel in app/wheels (see .github/workflows/build.yml)")
+}
+
 android {
     namespace = "dev.yfeeeee.yfeecode"
     compileSdk = 34
@@ -28,6 +39,11 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         buildConfigField("String", "GIT_SHA", "\"" + (System.getenv("GITHUB_SHA") ?: "dev") + "\"")
+        buildConfigField("boolean", "PYGAME", pygameOn.toString())
+        // Trial APK (-PyfeePygameProto=true) installs next to the working app: other applicationId (FileProvider authorities use
+        // ${applicationId}, the code uses ctx.packageName) and another launcher label. The normal build has neither.
+        if (pygameProto) applicationIdSuffix = ".pgproto"
+        manifestPlaceholders["appLabel"] = if (pygameProto) "YfeeCode pg" else "𝒴𝒻𝑒𝑒𝒞𝑜𝒹𝑒"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -131,6 +147,7 @@ chaquopy {
             install("propcache")
             install("pyrogram==2.0.106")
             install("pysocks")
+            if (pygameOn) install("wheels/" + pygameWheel!!.name) // pygame-ce built for Android (CI), not stored in git
         }
     }
 }
@@ -146,4 +163,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
+    if (pygameOn) implementation(project(":pygame"))
 }

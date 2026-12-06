@@ -41,6 +41,7 @@ import dev.yfeeeee.yfeecode.ai.ModelManager
 import dev.yfeeeee.yfeecode.ai.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -231,6 +232,31 @@ fun App(
                     Row {
                         TextButton(onClick = { Updater.check(ctx) }, enabled = !Updater.busy) { Text("Проверить") }
                         if (Updater.available) TextButton(onClick = { Updater.downloadAndInstall(ctx) }, enabled = !Updater.busy) { Text("Обновить") }
+                    }
+                    // Graphics / Live Preview (native pygame, docs/pygame). Developer: @yfeeeee
+                    Text("Графика / Live Preview", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
+                    if (BuildConfig.PYGAME) {
+                        SettingSwitch("Live Preview (автообновление pygame)", Settings.livePreview) { Settings.livePreview = it }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Пауза после правки: ${Settings.liveInterval} с", modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                val v = Settings.liveInterval
+                                Settings.liveInterval = LivePreview.coerceInterval(if (v > 20) v - 5 else v - 1)
+                            }) { Text("−") }
+                            TextButton(onClick = {
+                                val v = Settings.liveInterval
+                                Settings.liveInterval = LivePreview.coerceInterval(if (v >= 20) v + 5 else v + 1)
+                            }) { Text("+") }
+                        }
+                        Text("От 3 до 120 секунд. В разделённом экране предпросмотр открывается рядом с редактором; иначе над редактором появится плашка «Обновить предпросмотр».",
+                            color = Color(0xFFA87F81), fontSize = 11.sp)
+                        TextButton(onClick = {
+                            try {
+                                ctx.startActivity(android.content.Intent().setClassName(ctx.packageName, "dev.yfeeeee.yfeecode.pygame.PygameMenuActivity"))
+                            } catch (_: Throwable) {}
+                        }) { Text("Демо Pygame") }
+                    } else {
+                        Text("Графика pygame недоступна в этой сборке", color = Color(0xFFEF4444), fontSize = 12.sp)
                     }
                     Text("Цвет акцента", modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -463,6 +489,61 @@ fun EditorScreen(
     LaunchedEffect(state.text) {
         if (state.dirty) { delay(1500); save() }
     }
+
+    // pygame graphics run (process :pygame) and Live Preview. Developer: @yfeeeee
+    val gfxCtx = LocalContext.current
+    val gfxScope = rememberCoroutineScope()
+    val canGfx = BuildConfig.PYGAME && state.lang == Lang.PYTHON
+    val isGfx = remember(state.text) { BuildConfig.PYGAME && state.lang == Lang.PYTHON && LivePreview.isPygameSource(state.text) }
+    var gfxMsg by remember(state) { mutableStateOf("") }
+    var liveOffer by remember(state) { mutableStateOf(false) }
+    var gfxLogOpen by remember { mutableStateOf(false) }
+    val live = remember(state) {
+        LivePreview(object : LivePreview.Host {
+            override fun syntaxError(text: String): String? =
+                runCatching { Python.getInstance().getModule("syntax_check").callAttr("check", text).toString() }.getOrDefault("").ifEmpty { null }
+            override fun canAutoLaunch() = PygameBridge.inSplitScreen(gfxCtx)
+            override fun start(text: String): Boolean {
+                store.write(state.file, text) // the editor text is not touched; an IOException here means "not started"
+                postMain { if (state.text == text) state.markSaved() }
+                PygameBridge.restart(gfxCtx, state.file, true) { err -> if (err != null) postMain { gfxMsg = "Не удалось открыть окно: $err" } }
+                return true
+            }
+        }, System::currentTimeMillis)
+    }
+    SideEffect {
+        live.enabled = Settings.livePreview && isGfx
+        live.intervalSec = Settings.liveInterval
+    }
+    LaunchedEffect(live, state.text) { live.onTextChanged(state.text) }
+    LaunchedEffect(live) {
+        if (!BuildConfig.PYGAME) return@LaunchedEffect
+        while (true) {
+            delay(500)
+            if (!live.enabled) continue
+            val r = withContext(Dispatchers.Default) { live.tick() }
+            liveOffer = live.offer
+            when (r) {
+                LivePreview.Result.STARTED -> gfxMsg = ""
+                LivePreview.Result.SYNTAX_ERROR -> gfxMsg = "Предпросмотр не обновлён: ошибка синтаксиса, строка " + (live.error ?: "").substringBefore("|")
+                LivePreview.Result.FAILED -> gfxMsg = "Предпросмотр не запущен: " + (live.failure ?: "ошибка")
+                else -> {}
+            }
+        }
+    }
+    fun runGfx() {
+        if (runCatching { save() }.isFailure) { gfxMsg = "Не запущено: файл не сохранён, текст остался в редакторе"; return }
+        val text = state.text
+        gfxScope.launch {
+            val r = withContext(Dispatchers.Default) { live.runNow(text) }
+            liveOffer = live.offer
+            gfxMsg = when (r) {
+                LivePreview.Result.SYNTAX_ERROR -> "Не запущено: ошибка синтаксиса, строка " + (live.error ?: "").substringBefore("|")
+                LivePreview.Result.FAILED -> "Не удалось запустить: " + (live.failure ?: "ошибка")
+                else -> ""
+            }
+        }
+    }
     DisposableEffect(state) {
         onDispose { if (state.dirty) save() }
     }
@@ -492,7 +573,12 @@ fun EditorScreen(
             ToolIcon(Icons.Default.AutoFixHigh, "Исправить файл") {
                 state.replaceAll(AutoFix.fixAll(state.text, state.lang))
             }
-            ToolIcon(Icons.Default.PlayArrow, "Запуск") { save(); goTerminal(); term.runFile(state.file) }
+            ToolIcon(Icons.Default.PlayArrow, if (isGfx) "Запуск (графика pygame)" else "Запуск") {
+                if (isGfx) runGfx() else { save(); goTerminal(); term.runFile(state.file) }
+            }
+            if (canGfx && !isGfx) ToolIcon(Icons.Default.Brush, "Запустить как графику (pygame)") { runGfx() }
+            if (canGfx) ToolIcon(Icons.Default.Stop, "Остановить графику") { PygameBridge.stop(gfxCtx); live.onStopped(); liveOffer = false }
+            if (canGfx) ToolIcon(Icons.Default.Description, "Лог графики") { gfxLogOpen = true }
             if (state.lang == Lang.PYTHON) ToolIcon(Icons.Default.Memory, "Запуск в Linux (pip, ввод)") { save(); goTerminal(); term.runLinuxPython(state.file) }
             if (state.lang == Lang.HTML) ToolIcon(Icons.Default.Language, "Просмотр") { save(); preview = true }
             ToolIcon(Icons.Default.Search, "Поиск") { findOpen = !findOpen }
@@ -555,6 +641,30 @@ fun EditorScreen(
                 "⛔ строка $ln: " + syntaxErr.substringAfter("|"), color = Color(0xFFF87171), fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().background(Color(0x33F87171))
                     .clickable { ln?.let { state.goToLine(it) } }.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+        if (gfxMsg.isNotEmpty()) {
+            Text(
+                gfxMsg, color = Color(0xFFF87171), fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().background(Color(0x33F87171)).clickable { gfxMsg = "" }.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+        if (liveOffer) {
+            Text(
+                "↻ Код изменён: Обновить предпросмотр", color = Color(0xFFE3B341), fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().background(Color(0x22E3B341)).clickable { runGfx() }.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        if (gfxLogOpen) {
+            val logText = remember { PygameBridge.logTail(gfxCtx) }
+            AlertDialog(
+                onDismissRequest = { gfxLogOpen = false },
+                confirmButton = { TextButton(onClick = { gfxLogOpen = false }) { Text("Закрыть") } },
+                title = { Text("Лог графики") },
+                text = {
+                    Text(logText.ifEmpty { "(лог пуст)" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                        modifier = Modifier.verticalScroll(rememberScrollState()))
+                }
             )
         }
         if (hints.isNotEmpty()) {
@@ -667,6 +777,10 @@ private fun FieldBox(hint: String, value: String, focused: Boolean, onClick: () 
         fontFamily = FontFamily.Monospace, fontSize = 13.sp,
         modifier = Modifier.fillMaxWidth().background(Color(0xFF120606)).clickable { onClick() }.padding(8.dp)
     )
+}
+
+private fun postMain(block: () -> Unit) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post(block)
 }
 
 @Composable
