@@ -75,6 +75,7 @@ build_lib() {  # name version soname-without-lib+.so, then extra cmake args
   local name="$1" ver="$2" so="$3"; shift 3
   rm -rf "$WORK/build-$name"
   cmake -S "$WORK/$name-$ver" -B "$WORK/build-$name" -G Ninja \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=$API -DANDROID_STL=c++_static \
     -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
