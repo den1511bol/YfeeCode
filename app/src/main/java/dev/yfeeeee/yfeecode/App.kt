@@ -555,8 +555,7 @@ fun EditorScreen(
         val text = state.text
         gfxScope.launch {
             val r = withContext(Dispatchers.Default) {
-                forcePip.set(pip)
-                try { live.runNow(text) } finally { forcePip.set(false) }
+                live.runNow(text, acquired = { forcePip.set(pip) }, released = { forcePip.set(false) })
             }
             liveOffer = live.offer
             gfxMsg = when (r) {
