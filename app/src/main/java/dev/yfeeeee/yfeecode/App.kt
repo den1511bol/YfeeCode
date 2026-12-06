@@ -31,8 +31,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import com.chaquo.python.Python
+import dev.yfeeeee.yfeecode.ai.AiActions
+import dev.yfeeeee.yfeecode.ai.AiEngine
+import dev.yfeeeee.yfeecode.ai.LlamaBridge
+import dev.yfeeeee.yfeecode.ai.AiEditorUi
+import dev.yfeeeee.yfeecode.ai.AiPrefs
+import dev.yfeeeee.yfeecode.ai.ChatScreen
+import dev.yfeeeee.yfeecode.ai.ModelManager
+import dev.yfeeeee.yfeecode.ai.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,7 +57,7 @@ fun App(
 ) {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("session", android.content.Context.MODE_PRIVATE) }
-    var tab by remember { mutableIntStateOf(sp.getInt("tab", 0).coerceIn(0, 4)) }
+    var tab by remember { mutableIntStateOf(sp.getInt("tab", 0).coerceIn(0, 5)) }
     LaunchedEffect(tab) { sp.edit().putInt("tab", tab).apply() }
     var showSettings by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -135,7 +144,7 @@ fun App(
                     onGone = { gone ->
                         val prefix = gone.absolutePath
                         val dead = open.filter { it.file.absolutePath == prefix || it.file.absolutePath.startsWith(prefix + File.separator) }
-                        dead.forEach { it.markSaved() }
+                        dead.forEach { it.markSaved(); AiActions.forget(it) }
                         open.removeAll(dead.toSet())
                         clampActive()
                     }) { f, line ->
@@ -149,9 +158,11 @@ fun App(
                     onClose = { i ->
                         val e = open[i]
                         if (e.dirty) store.write(e.file, e.text)
+                        AiActions.forget(e) // ИИ: убрать хост закрытой вкладки (иначе утечка)
                         open.removeAt(i); clampActive()
                     },
-                    goTerminal = { tab = 2 }
+                    goTerminal = { tab = 2 },
+                    onOpenChat = { tab = 5 }
                 )
                 2 -> TerminalScreen(term, open.getOrNull(active)?.file, dir) { p, line ->
                     val f = File(p).takeIf { it.isFile } ?: store.root.walkTopDown().firstOrNull { it.isFile && it.name == File(p).name }
@@ -162,6 +173,13 @@ fun App(
                     }
                 }
                 4 -> LinuxScreen(store)
+                5 -> ChatScreen(
+                    file = open.getOrNull(active),
+                    onInsert = { code ->
+                        val st = open.getOrNull(active)
+                        if (st != null) { AiActions.insertAtCursor(st, code); tab = 1; true } else false
+                    }
+                )
                 else -> LearnScreen()
             }
         }
@@ -179,8 +197,34 @@ fun App(
                     }
                     SettingSwitch("Пульсация узоров", Settings.pulse) { Settings.pulse = it }
                     SettingSwitch("Автопробелы вокруг = + - ,", Settings.autoSpace) { Settings.autoSpace = it }
-                    SettingSwitch("Эффекты набора", TypingFxPrefs.enabled) { TypingFxPrefs.enabled = it; TypingFxPrefs.save(ctx) }
-                    SettingSwitch("Звуки набора", TypingFxPrefs.sfx) { TypingFxPrefs.sfx = it; TypingFxPrefs.save(ctx) }
+                    LaunchedEffect(Unit) { while (true) { delay(1000); ModelManager.poll(ctx) } }
+                    Text("ИИ-помощник", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
+                    SettingSwitch("Включить помощника", AiPrefs.enabled) { AiPrefs.enabled = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Скачивать модель автоматически", AiPrefs.autoDownload) { AiPrefs.autoDownload = it; AiPrefs.save(ctx) }
+                    SettingSwitch("Только по Wi-Fi", AiPrefs.wifiOnly) { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) }
+                    val aiState = ModelManager.state
+                    val aiBusy = aiState is ModelManager.State.Queued || aiState is ModelManager.State.WaitingWifi ||
+                        aiState is ModelManager.State.Downloading || aiState is ModelManager.State.Verifying
+                    Text(aiState.label(), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+                        color = if (aiState is ModelManager.State.Failed) Color(0xFFEF4444) else Color.Unspecified)
+                    if (aiState is ModelManager.State.Downloading) LinearProgressIndicator(progress = { aiState.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    // availabilityChecked не Compose-состояние: до прогрева библиотеки опрашиваем его сами
+                    var aiChecked by remember { mutableStateOf(LlamaBridge.availabilityChecked) }
+                    LaunchedEffect(aiChecked) { while (!aiChecked) { delay(300); aiChecked = LlamaBridge.availabilityChecked } }
+                    val aiUsable = AiPrefs.enabled && aiChecked && LlamaBridge.available
+                    if (aiChecked && !LlamaBridge.available)
+                        Text("Библиотека ИИ недоступна на этом устройстве", color = Color(0xFFEF4444), fontSize = 12.sp)
+                    Row {
+                        if (aiUsable && (aiState is ModelManager.State.NotDownloaded || aiState is ModelManager.State.Failed))
+                            TextButton(onClick = { ModelManager.startDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Скачать") }
+                        if (aiBusy && aiState !is ModelManager.State.Verifying)
+                            TextButton(onClick = { ModelManager.cancel(ctx) }) { Text("Отмена") }
+                        if (aiBusy && aiState !is ModelManager.State.Verifying && ModelManager.wifiChangeNeedsRestart(ctx))
+                            TextButton(onClick = { ModelManager.restartDownload(ctx, AiPrefs.selected(ctx), AiPrefs.wifiOnly) }) { Text("Перезапустить загрузку") }
+                        if (aiState is ModelManager.State.Ready)
+                            TextButton(onClick = { AiEngine.cancel(); AiEngine.unload(); ModelManager.delete(ctx) }) { Text("Удалить модель") }
+                    }
+                    Text("Qwen2.5-Coder (Apache-2.0), llama.cpp (MIT)", color = Color(0xFFA87F81), fontSize = 11.sp)
                     SettingSwitch("Автопроверка обновлений", Settings.autoUpdate) { Settings.autoUpdate = it }
                     Text("Версия: ${Updater.currentLabel}", color = Color(0xFFA87F81), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     if (Updater.status.isNotEmpty()) Text(Updater.status, color = Color(0xFFEF4444), fontSize = 12.sp)
@@ -188,6 +232,31 @@ fun App(
                     Row {
                         TextButton(onClick = { Updater.check(ctx) }, enabled = !Updater.busy) { Text("Проверить") }
                         if (Updater.available) TextButton(onClick = { Updater.downloadAndInstall(ctx) }, enabled = !Updater.busy) { Text("Обновить") }
+                    }
+                    // Graphics / Live Preview (native pygame, docs/pygame). Developer: @yfeeeee
+                    Text("Графика / Live Preview", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
+                    if (BuildConfig.PYGAME) {
+                        SettingSwitch("Live Preview (автообновление pygame)", Settings.livePreview) { Settings.livePreview = it }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Пауза после правки: ${Settings.liveInterval} с", modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                val v = Settings.liveInterval
+                                Settings.liveInterval = LivePreview.coerceInterval(if (v > 20) v - 5 else v - 1)
+                            }) { Text("−") }
+                            TextButton(onClick = {
+                                val v = Settings.liveInterval
+                                Settings.liveInterval = LivePreview.coerceInterval(if (v >= 20) v + 5 else v + 1)
+                            }) { Text("+") }
+                        }
+                        Text("От 3 до 120 секунд. В разделённом экране предпросмотр открывается рядом с редактором; иначе над редактором появится плашка «Обновить предпросмотр».",
+                            color = Color(0xFFA87F81), fontSize = 11.sp)
+                        TextButton(onClick = {
+                            try {
+                                ctx.startActivity(android.content.Intent().setClassName(ctx.packageName, "dev.yfeeeee.yfeecode.pygame.PygameMenuActivity"))
+                            } catch (_: Throwable) {}
+                        }) { Text("Демо Pygame") }
+                    } else {
+                        Text("Графика pygame недоступна в этой сборке", color = Color(0xFFEF4444), fontSize = 12.sp)
                     }
                     Text("Цвет акцента", modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -205,10 +274,10 @@ fun App(
             }
         )
         NavigationBar(containerColor = Color(0xFF240B0B)) {
-            listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory)
+            listOf("Файлы" to Icons.Default.Folder, "Редактор" to Icons.Default.Code, "Терминал" to Icons.Default.Terminal, "Уроки" to Icons.Default.School, "Linux" to Icons.Default.Memory, "ИИ" to Icons.Default.AutoAwesome)
                 .forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(icon, label) }, label = { Text(label) })
+                        icon = { Icon(icon, label) }, label = { Text(label, maxLines = 1, softWrap = false, fontSize = 11.sp) })
                 }
         }
     }
@@ -372,7 +441,8 @@ private fun FileRow(name: String, isDir: Boolean, onRename: () -> Unit, onDelete
 @Composable
 fun EditorScreen(
     open: List<EditorState>, active: Int, store: FileStore, term: TerminalState,
-    onExport: (File) -> Unit, onSelect: (Int) -> Unit, onClose: (Int) -> Unit, goTerminal: () -> Unit
+    onExport: (File) -> Unit, onSelect: (Int) -> Unit, onClose: (Int) -> Unit, goTerminal: () -> Unit,
+    onOpenChat: () -> Unit = {}
 ) {
     val state = open.getOrNull(active)
     if (state == null) {
@@ -395,14 +465,11 @@ fun EditorScreen(
     val clip = LocalClipboardManager.current
     val hints = remember(state.text, state.cursor) { Hints.analyze(state.text, state.lang, state.lineIndex) }
     val save = { store.write(state.file, state.text); state.markSaved() }
-    // typing effects (developer: @yfeeeee): created lazily, nothing runs while the setting is off
-    val fxc = rememberTypingFxController()
-    val fx = fxc.fx
-    fun typed(kind: FxKind) = fxc.typed(kind)
     // search continues after the current selection, if any
     fun findFrom(): Int = if (state.hasSel) state.selEnd else state.cursor
     fun copyText(s: String) = clip.setText(androidx.compose.ui.text.AnnotatedString(s))
     var syntaxErr by remember(state) { mutableStateOf("") }
+    val aiHost = remember(state) { AiActions.host(state) } // ИИ-помощник (developer: @yfeeeee)
     val spE = LocalContext.current.getSharedPreferences("session", android.content.Context.MODE_PRIVATE)
     LaunchedEffect(state.text) {
         delay(1500) // autosave 1.5 s after the last edit
@@ -421,6 +488,61 @@ fun EditorScreen(
     }
     LaunchedEffect(state.text) {
         if (state.dirty) { delay(1500); save() }
+    }
+
+    // pygame graphics run (process :pygame) and Live Preview. Developer: @yfeeeee
+    val gfxCtx = LocalContext.current
+    val gfxScope = rememberCoroutineScope()
+    val canGfx = BuildConfig.PYGAME && state.lang == Lang.PYTHON
+    val isGfx = remember(state.text) { BuildConfig.PYGAME && state.lang == Lang.PYTHON && LivePreview.isPygameSource(state.text) }
+    var gfxMsg by remember(state) { mutableStateOf("") }
+    var liveOffer by remember(state) { mutableStateOf(false) }
+    var gfxLogOpen by remember { mutableStateOf(false) }
+    val live = remember(state) {
+        LivePreview(object : LivePreview.Host {
+            override fun syntaxError(text: String): String? =
+                runCatching { Python.getInstance().getModule("syntax_check").callAttr("check", text).toString() }.getOrDefault("").ifEmpty { null }
+            override fun canAutoLaunch() = PygameBridge.inSplitScreen(gfxCtx)
+            override fun start(text: String): Boolean {
+                store.write(state.file, text) // the editor text is not touched; an IOException here means "not started"
+                postMain { if (state.text == text) state.markSaved() }
+                PygameBridge.restart(gfxCtx, state.file, true) { err -> if (err != null) postMain { gfxMsg = "Не удалось открыть окно: $err" } }
+                return true
+            }
+        }, System::currentTimeMillis)
+    }
+    SideEffect {
+        live.enabled = Settings.livePreview && isGfx
+        live.intervalSec = Settings.liveInterval
+    }
+    LaunchedEffect(live, state.text) { live.onTextChanged(state.text) }
+    LaunchedEffect(live) {
+        if (!BuildConfig.PYGAME) return@LaunchedEffect
+        while (true) {
+            delay(500)
+            if (!live.enabled) continue
+            val r = withContext(Dispatchers.Default) { live.tick() }
+            liveOffer = live.offer
+            when (r) {
+                LivePreview.Result.STARTED -> gfxMsg = ""
+                LivePreview.Result.SYNTAX_ERROR -> gfxMsg = "Предпросмотр не обновлён: ошибка синтаксиса, строка " + (live.error ?: "").substringBefore("|")
+                LivePreview.Result.FAILED -> gfxMsg = "Предпросмотр не запущен: " + (live.failure ?: "ошибка")
+                else -> {}
+            }
+        }
+    }
+    fun runGfx() {
+        if (runCatching { save() }.isFailure) { gfxMsg = "Не запущено: файл не сохранён, текст остался в редакторе"; return }
+        val text = state.text
+        gfxScope.launch {
+            val r = withContext(Dispatchers.Default) { live.runNow(text) }
+            liveOffer = live.offer
+            gfxMsg = when (r) {
+                LivePreview.Result.SYNTAX_ERROR -> "Не запущено: ошибка синтаксиса, строка " + (live.error ?: "").substringBefore("|")
+                LivePreview.Result.FAILED -> "Не удалось запустить: " + (live.failure ?: "ошибка")
+                else -> ""
+            }
+        }
     }
     DisposableEffect(state) {
         onDispose { if (state.dirty) save() }
@@ -451,7 +573,12 @@ fun EditorScreen(
             ToolIcon(Icons.Default.AutoFixHigh, "Исправить файл") {
                 state.replaceAll(AutoFix.fixAll(state.text, state.lang))
             }
-            ToolIcon(Icons.Default.PlayArrow, "Запуск") { save(); goTerminal(); term.runFile(state.file) }
+            ToolIcon(Icons.Default.PlayArrow, if (isGfx) "Запуск (графика pygame)" else "Запуск") {
+                if (isGfx) runGfx() else { save(); goTerminal(); term.runFile(state.file) }
+            }
+            if (canGfx && !isGfx) ToolIcon(Icons.Default.Brush, "Запустить как графику (pygame)") { runGfx() }
+            if (canGfx) ToolIcon(Icons.Default.Stop, "Остановить графику") { PygameBridge.stop(gfxCtx); live.onStopped(); liveOffer = false }
+            if (canGfx) ToolIcon(Icons.Default.Description, "Лог графики") { gfxLogOpen = true }
             if (state.lang == Lang.PYTHON) ToolIcon(Icons.Default.Memory, "Запуск в Linux (pip, ввод)") { save(); goTerminal(); term.runLinuxPython(state.file) }
             if (state.lang == Lang.HTML) ToolIcon(Icons.Default.Language, "Просмотр") { save(); preview = true }
             ToolIcon(Icons.Default.Search, "Поиск") { findOpen = !findOpen }
@@ -463,6 +590,7 @@ fun EditorScreen(
             ToolIcon(Icons.Default.ArrowBack, "Назад к месту вызова") {
                 if (state.backPos >= 0) { state.moveTo(state.backPos); state.backPos = -1 }
             }
+            ToolIcon(Icons.Default.AutoAwesome, "ИИ-помощник") { aiHost.menuOpen = true }
             ToolIcon(Icons.Default.Keyboard, "Клавиатура") { showKb = !showKb }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF240B0B)).horizontalScroll(rememberScrollState()),
@@ -515,14 +643,39 @@ fun EditorScreen(
                     .clickable { ln?.let { state.goToLine(it) } }.padding(horizontal = 10.dp, vertical = 5.dp)
             )
         }
+        if (gfxMsg.isNotEmpty()) {
+            Text(
+                gfxMsg, color = Color(0xFFF87171), fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().background(Color(0x33F87171)).clickable { gfxMsg = "" }.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+        if (liveOffer) {
+            Text(
+                "↻ Код изменён: Обновить предпросмотр", color = Color(0xFFE3B341), fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().background(Color(0x22E3B341)).clickable { runGfx() }.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        if (gfxLogOpen) {
+            val logText = remember { PygameBridge.logTail(gfxCtx) }
+            AlertDialog(
+                onDismissRequest = { gfxLogOpen = false },
+                confirmButton = { TextButton(onClick = { gfxLogOpen = false }) { Text("Закрыть") } },
+                title = { Text("Лог графики") },
+                text = {
+                    Text(logText.ifEmpty { "(лог пуст)" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                        modifier = Modifier.verticalScroll(rememberScrollState()))
+                }
+            )
+        }
         if (hints.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().background(Color(0xFF331817)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                 hints.forEach { Text("💡 $it", color = Color(0xFFE3B341), fontSize = 12.sp) }
             }
         }
-        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
-            CodeEditor(state, Modifier.fillMaxSize(), fx = if (TypingFxPrefs.enabled) fx else null)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            CodeEditor(state, Modifier.fillMaxSize())
         }
+        AiEditorUi(aiHost, syntaxErr.takeIf { it.isNotEmpty() }?.let { "строка " + it.substringBefore("|") + ": " + it.substringAfter("|") }, onOpenChat)
         val sugg = remember(state.text, state.cursor) { Completer.suggest(state.text, state.cursor, state.lang) }
         if (showKb && !findOpen && sugg.isNotEmpty()) {
             Row(
@@ -544,9 +697,7 @@ fun EditorScreen(
             onText = { t ->
                 if (findOpen) { if (focusRepl) replQ += t else findQ += t }
                 else {
-                    val t0 = state.text; val c0 = state.cursor
                     state.insert(t)
-                    if (state.text != t0 || state.cursor != c0) typed(if (t == " ") FxKind.SPACE else FxKind.KEY)
                 }
             },
             onCmd = { c ->
@@ -560,19 +711,13 @@ fun EditorScreen(
                     if (focusRepl) replQ = nv else findQ = nv
                 } else when (c) {
                     Cmd.BACK -> {
-                        val t0 = state.text; val c0 = state.cursor
                         state.backspace()
-                        if (state.text != t0 || state.cursor != c0) typed(FxKind.BACK)
                     }
                     Cmd.ENTER -> {
-                        val t0 = state.text; val c0 = state.cursor
                         state.enter()
-                        if (state.text != t0 || state.cursor != c0) typed(FxKind.ENTER)
                     }
                     Cmd.TAB -> {
-                        val t0 = state.text; val c0 = state.cursor
                         state.tab()
-                        if (state.text != t0 || state.cursor != c0) typed(FxKind.KEY)
                     }
                     Cmd.LEFT -> state.left()
                     Cmd.RIGHT -> state.right()
@@ -634,6 +779,10 @@ private fun FieldBox(hint: String, value: String, focused: Boolean, onClick: () 
     )
 }
 
+private fun postMain(block: () -> Unit) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post(block)
+}
+
 @Composable
 private fun ToolIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
@@ -652,7 +801,6 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
     val listState = rememberLazyListState()
     val clip = LocalClipboardManager.current
     var botsOpen by remember { mutableStateOf(false) }
-    val fxc = rememberTypingFxController()
     androidx.compose.runtime.DisposableEffect(term) {
         term.openHook = { f -> onOpen(f.absolutePath, 1) }
         onDispose { term.openHook = null }
@@ -696,7 +844,7 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
             TextButton(onClick = { botsOpen = true }) { Text("Боты", color = Color(0xFFA87F81)) }
             TextButton(onClick = { term.stopAll() }) { Text("■ стоп", color = Color(0xFFF48972)) }
         }
-        TypingFxBox(fxc, Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().diamondPattern(Settings.termBg, Color(0x14B91C1C), 32.dp).padding(6.dp), state = listState) {
             items(term.lines) { l ->
                 val light = Settings.termTheme == 2
@@ -740,8 +888,6 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
         )
         DevKeyboard(
             onText = { raw ->
-                val i0 = input
-                val g0 = gap
                 val t = raw.replace("()", "(").replace("[]", "[").replace("{}", "{")
                 val p = caretPos()
                 val before = input.substring(0, p)
@@ -757,10 +903,8 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                     val e = if (term.mode == TermMode.PY && Settings.autoSpace) AutoSpace.apply(before, after, t, Lang.PYTHON) else null
                     input = (if (e != null) before.dropLast(e.del) + e.ins else before + t) + after
                 }
-                if (input != i0 || gap != g0) fxc.typed(if (raw == " ") FxKind.SPACE else FxKind.KEY)
             },
             onCmd = { c ->
-                val i0 = input
                 when (c) {
                     Cmd.BACK -> {
                         val p = caretPos()
@@ -792,8 +936,6 @@ fun TerminalScreen(term: TerminalState, current: File?, dir: File, onOpen: (Stri
                     Cmd.PASTE -> clip.getText()?.text?.let { val p = caretPos(); input = input.substring(0, p) + it.replace("\n", " ") + input.substring(p) }
                     else -> {}
                 }
-                val fk = when (c) { Cmd.BACK -> FxKind.BACK; Cmd.ENTER -> FxKind.ENTER; Cmd.TAB, Cmd.PASTE -> FxKind.KEY; else -> null }
-                if (fk != null && (input != i0 || (c == Cmd.ENTER && i0.isNotEmpty()))) fxc.typed(fk)
             }
         )
     }

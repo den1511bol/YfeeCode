@@ -9,6 +9,14 @@ on:
 permissions:
   contents: write
 
+env:
+  # native pygame (graphics + Live Preview): versions are the same as in .github/workflows/pygame-proto.yml
+  SDL_VERSION: "2.32.10"
+  PYGAME_CE_VERSION: "2.5.8"
+  CIBUILDWHEEL_VERSION: "4.3.5"
+  NDK_VERSION: "27.2.12479018"   # NDK r27c, same as ANDROID_NDK_PINNED below
+  ANDROID_API: "26"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -66,10 +74,244 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/yfeecode.jks"
           echo "YFEECODE_KEYSTORE=$RUNNER_TEMP/yfeecode.jks" >> "$GITHUB_ENV"
 
+      # llama.cpp is not stored in the repo: clone the pinned commit (LLAMA_COMMIT) for the native AI library
+      - name: Fetch llama.cpp
+        run: |
+          set -e
+          sha=$(tr -d '[:space:]' < app/src/main/cpp/LLAMA_COMMIT)
+          dir=app/src/main/cpp/llama.cpp
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          cd "$dir"
+          git init -q
+          git remote add origin https://github.com/ggml-org/llama.cpp
+          ok=0
+          for i in 1 2 3; do
+            if git fetch --depth 1 origin "$sha"; then ok=1; break; fi
+            echo "fetch failed (attempt $i), retrying"
+            sleep $((i * 5))
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::Could not fetch llama.cpp commit $sha"
+            exit 1
+          fi
+          git checkout -q FETCH_HEAD
+          git log -1
+
+      # app/build.gradle.kts pins ndkVersion 27.2.12479018 (NDK r27c) and CMake 3.22.1. r27 is needed for 16 KB aligned
+      # libc++_shared.so and for the newer CPU variants of ggml; AGP 8.5.2 takes it through ndkVersion.
+      # They may be preinstalled on ubuntu-latest; this step installs them if not.
+      - name: Prepare NDK and CMake
+        run: |
+          set -e
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ndk=27.2.12479018
+          cm=3.22.1
+          ls "$sdk/ndk" "$sdk/cmake" || true
+          if [ ! -d "$sdk/ndk/$ndk" ] || [ ! -d "$sdk/cmake/$cm" ]; then
+            echo "Installing missing NDK/CMake"
+            sm="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            [ -x "$sm" ] || sm=sdkmanager
+            yes | "$sm" --licenses > /dev/null || true
+            "$sm" --install "cmake;$cm" "ndk;$ndk"
+          fi
+          test -d "$sdk/ndk/$ndk" && test -d "$sdk/cmake/$cm"
+          echo "ANDROID_NDK_PINNED=$sdk/ndk/$ndk" >> "$GITHUB_ENV"
+
+      # Native pygame (docs/pygame): SDL2 + libyfeepg + the pygame-ce wheel are built BEFORE Gradle, so one APK holds both pygame and the AI.
+      # Nothing here touches the llama.cpp steps. A failure stops the build (a silent build without graphics would hide the problem).
+      - name: Install ninja and uv for pygame
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          python -m pip install uv
+
+      # SDL2 + SDL2_ttf + SDL2_image + SDL2_mixer from the official release tarballs (arm64-v8a, API 26, sha256 pinned) + SDL2 Java classes + libyfeepg.so + readelf checks
+      - name: Build SDL2 (+ttf, image, mixer) and libyfeepg
+        run: bash tools/pygame/build_native.sh
+
+      # pygame-ce from the PyPI sdist, patched meson.build, cibuildwheel (android). libSDL2*.so (SDL2, ttf, image, mixer) are NOT put into the wheel:
+      # the process must have exactly one copy, the one loaded by SDLActivity (jniLibs)
+      - name: Build the pygame-ce wheel
+        run: |
+          set -euo pipefail
+          sdl_prefix="$GITHUB_WORKSPACE/build/pygame-native/sdl-prefix"
+          mkdir -p build/pygame-sdist
+          python - <<'PY'
+          import json, os, shutil, tarfile, urllib.request
+          v = os.environ["PYGAME_CE_VERSION"]
+          meta = json.load(urllib.request.urlopen("https://pypi.org/pypi/pygame-ce/%s/json" % v, timeout=60))
+          url = next(f["url"] for f in meta["urls"] if f["packagetype"] == "sdist")
+          with urllib.request.urlopen(url, timeout=300) as r, open("build/pygame-sdist/sdist.tar.gz", "wb") as out:
+              shutil.copyfileobj(r, out)
+          with tarfile.open("build/pygame-sdist/sdist.tar.gz") as t:
+              t.extractall("build/pygame-sdist", filter="data")
+          PY
+          src="$(ls -d build/pygame-sdist/pygame*/ | sed -n 1p)"
+          python tools/pygame/patch_pygame_meson.py "$src/meson.build"
+          python -m pip install "cibuildwheel==$CIBUILDWHEEL_VERSION" wheel uv
+          export YFEE_SDL_PREFIX="$sdl_prefix"
+          export ANDROID_API_LEVEL="$ANDROID_API"
+          export CIBW_PLATFORM=android
+          export CIBW_BUILD=cp313-android_arm64_v8a
+          export CIBW_ARCHS=arm64_v8a
+          export CIBW_CONFIG_SETTINGS_ANDROID="setup-args=-Dimage=enabled setup-args=-Dmixer=enabled setup-args=-Dfont=enabled setup-args=-Dfreetype=disabled setup-args=-Dmidi=disabled setup-args=-Dstripped=true"
+          export CIBW_ENVIRONMENT_ANDROID="YFEE_SDL_PREFIX=\"$sdl_prefix\" LDFLAGS=\"\$LDFLAGS -L$sdl_prefix/lib -Wl,-z,max-page-size=16384 -lpython3.13\""
+          export CIBW_REPAIR_WHEEL_COMMAND_ANDROID=""
+          export CIBW_TEST_COMMAND_ANDROID=""
+          python -m cibuildwheel --output-dir build/wheelhouse "$src"
+          ls -l build/wheelhouse
+          whl="$(ls build/wheelhouse/pygame_ce-*.whl | sed -n 1p)"
+          # Chaquopy asks pip for the platform android_26_arm64_v8a: make the tag match exactly
+          case "$whl" in
+            *android_${ANDROID_API}_arm64_v8a.whl) ;;
+            *) python -m wheel tags --platform-tag "android_${ANDROID_API}_arm64_v8a" --remove "$whl"; whl="$(ls build/wheelhouse/pygame_ce-*.whl | sed -n 1p)" ;;
+          esac
+          mkdir -p app/wheels
+          cp "$whl" app/wheels/
+          ls -l app/wheels
+
+      - name: Check the pygame wheel
+        run: |
+          set -euo pipefail
+          whl="$(ls app/wheels/pygame_ce-*.whl | sed -n 1p)"
+          # no `grep -q` / `head` on a pipe: under pipefail they give SIGPIPE (141). Keep the listing in a file and search it.
+          unzip -l "$whl" > "$RUNNER_TEMP/whl.txt"
+          grep -E '\.so$' "$RUNNER_TEMP/whl.txt" || true
+          if grep -qE 'libSDL2|\.libs/' "$RUNNER_TEMP/whl.txt"; then
+            echo "::error::the wheel contains its own SDL copy (libSDL2 or a .libs folder); two SDL copies break the window"
+            exit 1
+          fi
+          readelf="$(ls "$ANDROID_NDK_PINNED"/toolchains/llvm/prebuilt/*/bin/llvm-readelf | sed -n 1p)"
+          tmp="$(mktemp -d)"
+          unzip -q "$whl" 'pygame/*.so' -d "$tmp"
+          base="$(ls "$tmp"/pygame/base*.so | sed -n 1p)"
+          dyn="$("$readelf" -d "$base")"
+          hdr="$("$readelf" -h "$base")"
+          grep -E 'NEEDED|SONAME' <<< "$dyn" || true
+          grep -q 'NEEDED.*libSDL2.so' <<< "$dyn" || { echo "::error::pygame.base does not depend on libSDL2.so"; exit 1; }
+          grep -q 'NEEDED.*libpython3.13.so' <<< "$dyn" || echo "::warning::pygame.base has no libpython3.13.so in NEEDED"
+          grep -q 'AArch64' <<< "$hdr" || { echo "::error::pygame.base is not an aarch64 library"; exit 1; }
+          # media modules: font (SDL_ttf), imageext (SDL_image), mixer and mixer_music (SDL_mixer) + the default font file; no pygame.freetype/midi
+          for m in font imageext mixer mixer_music; do
+            grep -qE "pygame/$m\.cpython-313[^/]*\.so" "$RUNNER_TEMP/whl.txt" || { echo "::error::the wheel has no pygame.$m module"; exit 1; }
+          done
+          grep -q 'pygame/freesansbold\.ttf' "$RUNNER_TEMP/whl.txt" || { echo "::error::pygame/freesansbold.ttf is not in the wheel"; exit 1; }
+          if grep -qE 'pygame/(_freetype|midi|freetype)[^/]*\.so' "$RUNNER_TEMP/whl.txt"; then echo "::warning::unexpected freetype/midi module in the wheel"; fi
+          for pair in font:libSDL2_ttf.so imageext:libSDL2_image.so mixer:libSDL2_mixer.so mixer_music:libSDL2_mixer.so; do
+            m="${pair%%:*}"; l="${pair##*:}"
+            f="$(ls "$tmp"/pygame/$m.cpython-313*.so | sed -n 1p)"
+            d="$("$readelf" -d "$f")"
+            grep -q "NEEDED.*$l" <<< "$d" || { echo "::error::pygame.$m does not depend on $l"; exit 1; }
+          done
+
       - name: Build debug APK
         env:
           YFEECODE_KEYSTORE_PASSWORD: ${{ secrets.YFEECODE_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Check APK native libraries
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          libs=$(unzip -l "$apk" | grep 'lib/arm64-v8a/' || true)
+          echo "$libs"
+          missing=""
+          # static mode (yfeeLlamaStaticArm=true) links llama/ggml into libyfeellm.so: no separate libs
+          if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+            req="libyfeellm.so libc++_shared.so"
+          else
+            req="libyfeellm.so libllama.so libggml.so libggml-base.so libc++_shared.so"
+          fi
+          for l in $req; do
+            echo "$libs" | grep -q "/$l\$" || missing="$missing $l"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing in the APK (lib/arm64-v8a):$missing. The native AI library was not built or not packaged"
+            exit 1
+          fi
+          # Runtime-selected CPU backends (default mode) need libggml-cpu-*.so; only the static mode may go without them
+          if ! echo "$libs" | grep -q 'libggml-cpu'; then
+            if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+              echo "static ARM mode: libggml-cpu-*.so is not required"
+            else
+              echo "::error::No libggml-cpu-*.so in the APK: the CPU backend would be missing at run time (the AI would not start). Build with -PyfeeLlamaStaticArm=true or fix the packaging"
+              exit 1
+            fi
+          fi
+          # 16 KB page alignment of every native library (Android 15+ requirement). Not critical (the AI is optional): warn only.
+          readelf="$(ls "${ANDROID_NDK_PINNED:-/nonexistent}"/toolchains/llvm/prebuilt/*/bin/llvm-readelf 2>/dev/null | head -1)"
+          [ -n "$readelf" ] || readelf="$(command -v llvm-readelf || command -v readelf || true)"
+          if [ -z "$readelf" ]; then
+            echo "::warning::readelf not found, skipping the 16 KB alignment check"
+          else
+            tmp=$(mktemp -d)
+            unzip -q -o "$apk" 'lib/arm64-v8a/*.so' -d "$tmp"
+            bad=""
+            for f in "$tmp"/lib/arm64-v8a/*.so; do
+              al=$("$readelf" -lW "$f" | awk '$1=="LOAD"{print $NF}' | sort -u)
+              for a in $al; do
+                # LOAD alignment must be a multiple of 0x4000
+                if [ $(( a % 16384 )) -ne 0 ]; then bad="$bad $(basename "$f")($a)"; break; fi
+              done
+            done
+            if [ -n "$bad" ]; then
+              echo "::warning::Native libraries without 16 KB alignment (Align must be 0x4000):$bad"
+            else
+              echo "All lib/arm64-v8a/*.so are 16 KB aligned"
+            fi
+          fi
+
+      - name: Check APK pygame (graphics) and AI together
+        run: |
+          set -euo pipefail
+          apk="$(ls app/build/outputs/apk/debug/*.apk | sed -n 1p)"
+          unzip -l "$apk" > "$RUNNER_TEMP/apk.txt"
+          libs="$(grep 'lib/arm64-v8a/' "$RUNNER_TEMP/apk.txt" || true)"
+          missing=""
+          # pygame (SDL2 window + glue) and the AI library (libyfeellm and its dependencies) in the same APK
+          for l in libSDL2.so libSDL2_ttf.so libSDL2_image.so libSDL2_mixer.so libyfeepg.so libyfeellm.so; do
+            grep -q "/$l\$" <<< "$libs" || missing="$missing $l"
+          done
+          if grep -qs '^yfeeLlamaStaticArm=true' gradle.properties; then
+            ai_extra="libc++_shared.so"
+          else
+            ai_extra="libllama.so libggml.so libggml-base.so libc++_shared.so"
+          fi
+          for l in $ai_extra; do
+            grep -q "/$l\$" <<< "$libs" || missing="$missing $l"
+          done
+          [ -z "$missing" ] || { echo "::error::Missing in the APK (lib/arm64-v8a):$missing"; exit 1; }
+          # exactly one libSDL2 in the whole APK (a second copy breaks the window)
+          n="$(grep -c '/libSDL2\.so$' "$RUNNER_TEMP/apk.txt" || true)"
+          [ "$n" = 1 ] || { echo "::error::expected one libSDL2 in the APK, found $n"; exit 1; }
+          # Python demos and runner (assets of the :pygame module)
+          for f in assets/pygame/pg_runner.py assets/pygame/pgkit.py assets/pygame/demos/01_square.py; do
+            grep -q " $f\$" "$RUNNER_TEMP/apk.txt" || { echo "::error::Missing in the APK: $f"; exit 1; }
+          done
+          # pygame modules: Chaquopy packs wheels into assets/chaquopy/*.imy (zip files); look inside every asset archive
+          tmp="$(mktemp -d)"
+          unzip -q -o "$apk" 'assets/chaquopy/*' -d "$tmp" || true
+          found=""
+          for f in $(find "$tmp/assets/chaquopy" -type f 2>/dev/null); do
+            if unzip -l "$f" > "$RUNNER_TEMP/inner.txt" 2>/dev/null && grep -qE 'pygame/base\.cpython-313.*\.so' "$RUNNER_TEMP/inner.txt"; then found="$f"; break; fi
+          done
+          if [ -z "$found" ]; then
+            echo "Chaquopy assets:"; find "$tmp/assets/chaquopy" -type f -exec ls -l {} \; 2>/dev/null || true
+            echo "::error::pygame modules (pygame/base*.so) were not found in the Chaquopy packages of the APK"
+            exit 1
+          fi
+          echo "pygame modules found in $found:"
+          unzip -l "$found" > "$RUNNER_TEMP/inner.txt"
+          for m in font imageext mixer mixer_music; do
+            grep -qE "pygame/$m\.cpython-313[^/]*\.so" "$RUNNER_TEMP/inner.txt" || { echo "::error::pygame.$m (media module) is not in the Chaquopy packages of the APK"; exit 1; }
+          done
+          grep -q 'pygame/freesansbold\.ttf' "$RUNNER_TEMP/inner.txt" || echo "::warning::pygame/freesansbold.ttf was not found in the Chaquopy packages of the APK"
+          grep -E 'pygame/(base|display|event|draw|transform|_sdl2/touch)[^/]*\.so' "$RUNNER_TEMP/inner.txt" || true
+          # manifest: the activity in its own process (warning only)
+          aapt2="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)"
+          if [ -n "$aapt2" ]; then
+            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt" || true
+            grep -E 'PygameActivity|:pygame' "$RUNNER_TEMP/manifest.txt" || echo "::warning::PygameActivity is not in the manifest"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -84,7 +326,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest /tmp/YfeeCode.apk --title "YfeeCode (latest build)" \
-            --notes "Debug APK, developer @yfeeeee. Commit: ${{ github.sha }}"
+            --notes "Debug APK, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git checkout --orphan apk
@@ -93,3 +335,16 @@ jobs:
           git add YfeeCode.apk
           git commit -m "APK for ${{ github.sha }}"
           git push -f origin apk
+
+      # Branch builds (manual run) go to a separate prerelease; release "latest" and branch "apk" stay untouched,
+      # and Updater.kt looks only at the tag "latest", so a preview never updates installed apps.
+      - name: Publish preview (branch builds)
+        if: github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode-preview.apk
+          gh release delete preview --yes --cleanup-tag || true
+          gh release create preview /tmp/YfeeCode-preview.apk --target "$GITHUB_SHA" --prerelease --title "YfeeCode (preview: $BRANCH)" \
+            --notes "Debug APK ветки $BRANCH, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"
