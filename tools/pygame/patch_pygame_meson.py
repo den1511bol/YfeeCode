@@ -8,6 +8,7 @@
    install prefix given in the environment variable YFEE_SDL_PREFIX (include/, include/SDL2, lib/).
 
 Usage: patch_pygame_meson.py <path to meson.build>. Safe to run twice (the second run does nothing)."""
+import os
 import sys
 
 MARK = "# YfeeCode patch (@yfeeeee)"
@@ -60,6 +61,25 @@ def main():
         return
     with open(path, "w", encoding="utf-8") as f:
         f.write(new)
+    print("patched:", path)
+    patch_camera(os.path.join(os.path.dirname(os.path.abspath(path)), "src_c", "meson.build"))
+
+
+CAMERA_OLD = "elif plat == 'linux'\n    pg_camera_sources += 'camera_v4l2.c'"
+CAMERA_NEW = "elif plat == 'linux' or plat == 'android'  # YfeeCode patch (@yfeeeee): _camera.c uses v4l2 on __linux__, android too\n    pg_camera_sources += 'camera_v4l2.c'"
+
+
+def patch_camera(path):
+    """_camera.c calls the v4l2_* functions on every __linux__ build (android included), but camera_v4l2.c is only compiled
+    for plat == 'linux': the link of _camera fails on android. Compile camera_v4l2.c there too."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if CAMERA_NEW in text:
+        return
+    if CAMERA_OLD not in text:
+        raise SystemExit("src_c/meson.build does not match pygame-ce 2.5.8 (camera block not found)")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.replace(CAMERA_OLD, CAMERA_NEW, 1))
     print("patched:", path)
 
 
