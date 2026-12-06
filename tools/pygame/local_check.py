@@ -458,11 +458,24 @@ def check_resize():
     return ok
 
 
+def check_gamedev():
+    """pgame + games/*: tools/pygame/gamedev_check.py (unit-тесты, игры с ботом, PG_NO_MEDIA, контекст проекта)."""
+    step("gamedev: pgame, игры-шаблоны, контекст проекта (gamedev_check.py)")
+    r = subprocess.run([sys.executable, os.path.join(HERE, "gamedev_check.py"), "--quick"], capture_output=True, text=True, timeout=900)
+    ok = r.returncode == 0
+    if not ok:
+        print((r.stdout + r.stderr)[-3000:])
+    else:
+        print("  ok: gamedev_check.py --quick")
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sdist", help="pygame-ce sdist: extracted folder or .tar.gz (default: download from PyPI)")
     ap.add_argument("--sdl-prefix", help="host prefix with SDL2, SDL2_ttf, SDL2_image, SDL2_mixer: also run the meson configure/build check")
     ap.add_argument("--no-patch", action="store_true", help="skip the meson.build patch check (no network)")
+    ap.add_argument("--no-gamedev", action="store_true", help="skip gamedev_check.py (pgame and the game templates)")
     a = ap.parse_args()
     try:
         import pygame  # noqa: F401
@@ -478,6 +491,8 @@ def main():
     results.append(check_crash())
     results.append(check_hot_restart())
     results.append(check_resize())
+    if not a.no_gamedev:
+        results.append(check_gamedev())
     print("RESULT:", "ALL OK" if all(results) else "FAILED")
     return 0 if all(results) else 1
 

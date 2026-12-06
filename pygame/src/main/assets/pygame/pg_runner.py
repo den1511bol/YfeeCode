@@ -157,15 +157,30 @@ class _Hot:
 
 
 def _forget_user_modules(workdirs):
-    """Drops the modules of the user's project (files under the script folders) and pgkit (its font cache holds dead Font objects after
-    pygame.quit) from sys.modules, so the new run imports fresh code. Infrastructure (pygame, pg_runner) stays."""
+    """Drops the modules of the user's project (files under the script folders), pgkit and pgame (their font/image/sound caches hold dead
+    objects after pygame.quit) from sys.modules, so the new run imports fresh code. Infrastructure (pygame, pg_runner) stays."""
     keep = ("pygame", "pg_runner", "__main__", "syntax_check")
     for name, mod in list(sys.modules.items()):
         if name.split(".")[0] in keep:
             continue
         f = getattr(mod, "__file__", None)
-        if name == "pgkit" or (f and any(os.path.abspath(f).startswith(d + os.sep) for d in workdirs)):
+        if name in ("pgkit", "pgame") or (f and any(os.path.abspath(f).startswith(d + os.sep) for d in workdirs)):
             sys.modules.pop(name, None)
+
+
+def _enter_project(script_path):
+    """Project context of a script: cwd, sys.path[0] and PG_PROJECT_DIR (read by pgame for assets/ and .save.json) = the script folder,
+    so a multi-file project (import of its own modules, assets/ next to the script) works like on a desktop."""
+    d = os.path.dirname(os.path.abspath(script_path))
+    os.chdir(d)
+    os.environ["PG_PROJECT_DIR"] = d
+    if d in sys.path:
+        sys.path.remove(d)
+    sys.path.insert(0, d)
+    here = os.path.dirname(os.path.abspath(__file__))  # pgkit / pgame live here: they stay importable, but after the project folder
+    if here not in sys.path:
+        sys.path.append(here)
+    return d
 
 
 def _hot_restart(hot, old_script):
@@ -186,10 +201,7 @@ def _hot_restart(hot, old_script):
         importlib.invalidate_caches()  # a module file created or changed a moment ago must be seen
         workdirs = {os.path.dirname(os.path.abspath(old_script)), os.path.dirname(os.path.abspath(script))}
         _forget_user_modules(workdirs)
-        os.chdir(os.path.dirname(os.path.abspath(script)))
-        for p in workdirs:
-            if p not in sys.path:
-                sys.path.insert(0, p)
+        _enter_project(script)
         # the video system must come up again in this process (SDL window of the activity); if not, the app falls back to a hard restart
         pygame.display.init()
         healthy = True
@@ -285,11 +297,7 @@ def run(script_path, log_path, flag_path=None):
     w = _LogWriter(log_path)
     sys.stdout = w
     sys.stderr = w
-    workdir = os.path.dirname(script_path)
-    os.chdir(workdir)
-    for p in (workdir, os.path.dirname(os.path.abspath(__file__))):
-        if p not in sys.path:
-            sys.path.insert(0, p)
+    _enter_project(script_path)
     hot = None
     ok = True
     if flag_path:

@@ -1,0 +1,99 @@
+# YfeeCode pygame — developer: @yfeeeee
+# pgame: имя(аргументы): описание. Для подсказок автодополнения и уроков. Импорт: from pgame import Game, Scene, ...
+Game(title, size=(540,960), mode="letterbox", fps=60, bg=BLACK, window=(480,800), show_fps=False, pause_on_blur=True): окно и цикл; mode="expand" растягивает высоту под экран без полей
+Game.run(scene=None, frames=None, hook=None, fixed_dt=None): главный цикл; завершается по Back/Escape, Game.quit() или после frames кадров
+Game.push(scene): положить сцену на стек и вызвать on_enter
+Game.pop(): убрать верхнюю сцену (on_exit)
+Game.replace(scene): заменить верхнюю сцену
+Game.quit(): остановить цикл
+Game.pause() / Game.resume(): пауза (сама включается при потере фокуса, касание снимает)
+Game.shake(mag=10, dur=0.3): тряска всего экрана
+Game.axis(): (x, y) из стрелок и WASD, от -1 до 1
+Game.key_down(key): клавиша зажата (десктоп)
+Game.touches: dict активных касаний {id: Touch}; Game.touch_count, Game.pointer
+Game.fake_touch(kind, x, y, tid=1): положить в очередь событие касания (down/move/up) в виртуальных координатах, для тестов
+Game.to_virtual(px, py) / Game.to_screen(x, y): пересчёт между пикселями окна и виртуальными координатами
+Game.screenshot(path): сохранить кадр в png
+Game.W, Game.H: размер виртуального экрана; Game.surface: на чём рисуют сцены; Game.time: игровое время
+Scene: базовый класс сцены; super().__init__() не нужен
+Scene.on_enter(): сцену положили на стек
+Scene.on_exit(): сцену убрали
+Scene.on_pause() / Scene.on_resume(): игра на паузе / продолжилась
+Scene.update(dt): логика кадра, dt в секундах
+Scene.draw(surf): рисование на виртуальный экран
+Scene.on_touch(kind, t): касание вне виджетов, kind = down|move|up, t.x t.y t.id t.dx t.dy
+Scene.on_tap(x, y): короткое касание
+Scene.on_swipe(direction, t): свайп "left"|"right"|"up"|"down"
+Scene.on_key(key, down): клавиатура
+Scene.on_back(): вернуть True, если Back/Escape обработан сам (иначе сцена закрывается)
+Scene.on_resize(w, h): изменился размер виртуального экрана
+Scene.add(widget): добавить виджет (Label, Button, Joystick...), вернёт его
+Scene.remove(widget): убрать виджет
+Scene.dialog(title, text, buttons): модальное окно, buttons = [("Да", fn, GREEN), ("Нет", None, RED)]
+Scene.after(sec, fn): вызвать fn через sec секунд
+Scene.every(sec, fn, times=None): вызывать fn каждые sec секунд
+Scene.tween(obj, {"x": 100}, dur, easing, delay, on_done): плавно менять поля объекта
+Scene.bg: цвет фона (None = не заливать); Scene.transparent: рисовать сцену под ней (оверлей); Scene.ui: список виджетов
+Sprite(image=None, x, y, size, color, shape): спрайт, x y — центр; нет картинки — цветная фигура
+Sprite.vx vy angle scale alpha flip_x z tag radius hit: скорость, поворот, масштаб, прозрачность, отзеркаливание, слой, метка, радиус, доля хитбокса
+Sprite.rect: FRect хитбокса; Sprite.update(dt), Sprite.draw(surf, cam=None)
+Sprite.collides(other): пересекаются прямоугольники
+Sprite.hits_circle(other): пересекаются круги (radius)
+Sprite.distance_to(other): расстояние между центрами
+Sprite.add_anim(name, animation) / Sprite.play(name): анимации спрайта
+Sprite.kill(): пометить мёртвым (Group уберёт после update)
+Group(*sprites): список спрайтов; add, remove, clear, update(dt), draw(surf, cam)
+Group.collide(sprite): все спрайты группы, пересекающиеся с sprite
+Group.collide_group(other): пары (a, b) пересечений двух групп
+Animation(frames, fps=10, loop=True): анимация из списка Surface; image, update(dt), done
+Animation.from_sheet(sheet, fw, fh, fps=10, loop=True, row=None, count=None, scale=1): кадры из спрайтшита
+pixel_art(rows, palette, scale=4): Surface из строк-«пикселей» и палитры {символ: цвет}
+shape_surface(size, color, shape="rect"): цветная фигура rect|circle|tri|diamond
+load_image(name, size=None, color=None): картинка с кэшем; нет файла — цветная заглушка, игра не падает
+load_sound(name): Sound из файла или пресета ("coin", "jump", "hit"...); None = тишина
+sfx(name, volume=1.0): короткий звук; без аудио молчит
+music(name, loop=True, volume=None): фоновая музыка из файла; stop_music()
+set_volume(v) / set_mute(on) / toggle_mute() / is_muted(): громкость и mute
+synth_wav(f0, f1, ms, form): байты WAV с «8-битным» звуком (form = square|sine|noise)
+asset_path(name): найти файл ресурса в папке проекта и assets/; None если нет
+project_dir(): папка проекта (папка запущенного скрипта)
+load_data(default=None): словарь сохранений из .save.json в папке проекта
+save_data(data=None): записать сохранения; False при ошибке записи
+data_get(key, default=None) / data_set(key, value): прочитать / записать одно значение
+record(key, score, higher=True): сохранить рекорд; True, если новый
+Camera(w, h, bounds=None): камера мира; apply(x, y) -> экранные координаты, to_world(sx, sy)
+Camera.follow(tx, ty, dt=None, speed=8): плавно вести камеру за целью (bounds не даёт выйти за карту)
+Camera.look_at(tx, ty): мгновенно навести камеру
+Camera.shake(mag=8, dur=0.3): тряска камеры; Camera.update(dt)
+Particles(max_count=500): эмиттер частиц; update(dt), draw(surf, cam=None)
+Particles.emit(x, y, n, speed, life, color, size, gravity, angle, fade, shrink, drag): выпустить n частиц
+TileMap(rows, tile=32, solid="#", partial={"_": 0.5}, walls=True): карта из ASCII-строк
+TileMap.find(ch): список (cx, cy) клеток с символом
+TileMap.take(ch): найти символ, стереть его и вернуть центры клеток в пикселях (спавн монет, врагов)
+TileMap.collides(rect) / TileMap.is_solid_at(px, py) / TileMap.solid_rects(rect): коллизии с тайлами
+TileMap.get(cx, cy) / TileMap.set(cx, cy, ch): прочитать / изменить клетку
+TileMap.draw(surf, cam=None, tiles=None): нарисовать видимые тайлы; tiles = {символ: Surface|цвет}
+Body(x, y, w, h, gravity, max_fall, jump_speed, step): физика платформера; x y — левый верхний угол
+Body.update(tilemap, dt): гравитация и столкновения; флаги on_ground, hit_wall, hit_ceiling, just_jumped, just_landed
+Body.jump(): запросить прыжок (койот-время и буфер нажатия); Body.cut_jump(k): короткий прыжок при отпускании
+rects_overlap(a, b): пересечение прямоугольников (Rect или (x, y, w, h))
+circles_overlap(x1, y1, r1, x2, y2, r2): пересечение кругов
+circle_rect_overlap(cx, cy, r, rect): круг и прямоугольник
+point_in_rect(px, py, rect): точка в прямоугольнике
+Tweens(): менеджер твинов; add(obj, {"x": 100}, dur, easing, delay, on_done), update(dt)
+Timers(): менеджер таймеров; after(sec, fn), every(sec, fn, times=None), update(dt)
+ease(name, t): функция плавности: linear, in_quad, out_quad, in_out_quad, out_cubic, out_back, out_bounce, out_elastic...
+Joystick(zone=None, radius=70, floating=True, deadzone=0.15, keys=True): плавающий джойстик; value -> (x, y) от -1 до 1
+TouchButton(label, pos, radius=52, color, key=None): круглая кнопка A/B; down, pressed, released
+DPad(pos, size=170): крестовина; value -> (x, y) из -1/0/1; left right up down
+Label(text, pos, size=28, color, anchor="center", shadow=True, maxw=None): текст; text может быть функцией lambda: "Счёт %d" % n
+Button(text, rect, on_click, color=GREEN, size=30, key=None): кнопка (зелёная — принять, красная — отмена)
+ProgressBar(rect, value, color, bg, text): полоса прогресса, value 0..1 или функция
+Panel(rect, color, border, radius, alpha, title): плашка-подложка
+Dialog(title, text, buttons): модальное окно; создаётся через Scene.dialog
+draw_text(surf, text, pos, size=24, color, anchor="topleft", shadow=None, maxw=None): текст с переносом и русским языком
+render_text(text, size, color): Surface с текстом (кэш); text_size(text, size); wrap_text(text, size, maxw)
+translit(text): кириллица латиницей (для запасного битмап-шрифта)
+clamp(v, lo, hi) / lerp(a, b, t) / sign(v) / dist(x1, y1, x2, y2) / angle_to(x1, y1, x2, y2): математика
+shade(color, k) / mix(c1, c2, t): светлее-темнее цвета, смешивание цветов
+WHITE BLACK GRAY DARK GREEN RED BLUE YELLOW ORANGE PURPLE CYAN PINK: готовые цвета
