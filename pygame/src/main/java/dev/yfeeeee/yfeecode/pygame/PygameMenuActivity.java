@@ -1,0 +1,181 @@
+// YfeeCode pygame prototype — developer: @yfeeeee
+package dev.yfeeeee.yfeecode.pygame;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.AssetManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Process;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Experimental entry point (shown only when the app is built with -PyfeePygame=true): lists the demo scripts from assets,
+ * starts one in PygameActivity (process :pygame), stops it (kills the process) and shows the end of the log.
+ */
+public class PygameMenuActivity extends Activity {
+    private TextView logView;
+    private File root;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        root = new File(getFilesDir(), "pygame");
+        String[] demos;
+        try {
+            copyAssets("pygame", root);
+            demos = getAssets().list("pygame/demos");
+        } catch (Throwable t) {
+            demos = new String[0];
+        }
+        if (demos == null) demos = new String[0];
+        Arrays.sort(demos);
+
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, pad * 2, pad, pad);
+        col.setBackgroundColor(Color.rgb(13, 4, 4));
+
+        TextView title = new TextView(this);
+        title.setText("Pygame (эксп.)");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(22);
+        col.addView(title);
+        TextView sub = new TextView(this);
+        sub.setText("Окно запускается в отдельном процессе. Назад — вернуться, «Стоп» — завершить процесс.");
+        sub.setTextColor(Color.rgb(168, 127, 129));
+        sub.setPadding(0, pad / 2, 0, pad);
+        col.addView(sub);
+
+        for (final String name : demos) {
+            if (!name.endsWith(".py")) continue;
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setText(name.substring(0, name.length() - 3).replace('_', ' '));
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    start(new File(new File(root, "demos"), name));
+                }
+            });
+            col.addView(b);
+        }
+
+        Button stop = new Button(this);
+        stop.setAllCaps(false);
+        stop.setText("Стоп (завершить :pygame)");
+        stop.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                stopPygame();
+                refreshLog();
+            }
+        });
+        col.addView(stop);
+
+        TextView logTitle = new TextView(this);
+        logTitle.setText("Лог");
+        logTitle.setTextColor(Color.WHITE);
+        logTitle.setPadding(0, pad, 0, pad / 4);
+        col.addView(logTitle);
+        logView = new TextView(this);
+        logView.setTypeface(Typeface.MONOSPACE);
+        logView.setTextSize(11);
+        logView.setTextColor(Color.rgb(208, 215, 222));
+        logView.setGravity(Gravity.START);
+        col.addView(logView);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.addView(col);
+        setContentView(sv);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshLog();
+    }
+
+    private File logFile() {
+        return new File(root, "pygame.log");
+    }
+
+    private void start(File script) {
+        try {
+            stopPygame();
+            logFile().delete();
+            Intent i = new Intent(this, PygameActivity.class);
+            i.putExtra(PygameActivity.EXTRA_SCRIPT, script.getAbsolutePath());
+            i.putExtra(PygameActivity.EXTRA_LOG, logFile().getAbsolutePath());
+            i.putExtra(PygameActivity.EXTRA_LIB_DIR, root.getAbsolutePath());
+            startActivity(i);
+        } catch (Throwable t) {
+            logView.setText("[error] " + t);
+        }
+    }
+
+    /** Stop = kill the :pygame process (the same way BotService stops the :bot process). */
+    private void stopPygame() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            List<ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
+            if (list == null) return;
+            for (ActivityManager.RunningAppProcessInfo p : list) {
+                if (p.processName != null && p.processName.endsWith(":pygame")) Process.killProcess(p.pid);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void refreshLog() {
+        String text = "(лог пуст)";
+        try {
+            File f = logFile();
+            if (f.isFile() && f.length() > 0) {
+                try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+                    int n = (int) Math.min(r.length(), 3000);
+                    byte[] buf = new byte[n];
+                    r.seek(r.length() - n);
+                    r.readFully(buf);
+                    text = new String(buf, "UTF-8");
+                }
+            }
+        } catch (Throwable t) {
+            text = "[error] " + t;
+        }
+        logView.setText(text);
+    }
+
+    private void copyAssets(String assetPath, File dest) throws Exception {
+        AssetManager am = getAssets();
+        String[] children = am.list(assetPath);
+        if (children != null && children.length > 0) {
+            dest.mkdirs();
+            for (String c : children) copyAssets(assetPath + "/" + c, new File(dest, c));
+            return;
+        }
+        try (InputStream in = am.open(assetPath); OutputStream out = new FileOutputStream(dest)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+    }
+}
