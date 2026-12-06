@@ -502,7 +502,6 @@ fun EditorScreen(
         LivePreview(object : LivePreview.Host {
             override fun syntaxError(text: String): String? =
                 runCatching { Python.getInstance().getModule("syntax_check").callAttr("check", text).toString() }.getOrDefault("").ifEmpty { null }
-            override fun isRunning() = PygameBridge.running(gfxCtx)
             override fun canAutoLaunch() = PygameBridge.inSplitScreen(gfxCtx)
             override fun start(text: String): Boolean {
                 store.write(state.file, text) // the editor text is not touched; an IOException here means "not started"

@@ -330,5 +330,5 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/YfeeCode-preview.apk
           gh release delete preview --yes --cleanup-tag || true
-          gh release create preview /tmp/YfeeCode-preview.apk --prerelease --title "YfeeCode (preview: $BRANCH)" \
+          gh release create preview /tmp/YfeeCode-preview.apk --target "$GITHUB_SHA" --prerelease --title "YfeeCode (preview: $BRANCH)" \
             --notes "Debug APK ветки $BRANCH, developer @yfeeeee. Commit: ${{ github.sha }} Run: ${{ github.run_number }}"

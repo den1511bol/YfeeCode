@@ -9,8 +9,8 @@ import android.content.Intent
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
 
 /**
  * Starts and stops the native pygame window (PygameActivity in process :pygame, module :pygame, docs/pygame).
@@ -21,6 +21,8 @@ object PygameBridge {
     private const val ACTIVITY = "dev.yfeeeee.yfeecode.pygame.PygameActivity"
     // a newer start/stop cancels an older start that is still waiting for the old process to die (no queue of restarts)
     private val generation = AtomicInteger(0)
+    // restarts run strictly one after another on one thread: two launches never overlap (no kill that misses a pid of a starting process)
+    private val launcher = Executors.newSingleThreadExecutor { r -> Thread(r, "pygame-launch").apply { isDaemon = true } }
 
     val available: Boolean get() = BuildConfig.PYGAME
 
@@ -56,26 +58,33 @@ object PygameBridge {
     }
 
     /**
-     * Kill the old window (if any), wait until the process is gone, start the script. Runs on its own thread; [onDone] gets null
-     * on success or a short error text (called on that thread).
+     * Kill the old window (if any), wait until the process is gone, start the script. Restarts are serialized on one thread; only the
+     * newest request is executed (older queued ones are dropped). If the old process is still alive after the timeout the new one is
+     * NOT started (no retry, no wait: a stale text must never come up) and [onDone] gets an error. [onDone] gets null on success or a
+     * short error text (called on the launcher thread).
      */
     fun restart(ctx: Context, script: File, adjacent: Boolean, onDone: (String?) -> Unit = {}) {
         val app = ctx.applicationContext
         val my = generation.incrementAndGet()
-        thread(isDaemon = true, name = "pygame-launch") {
+        launcher.execute {
             try {
+                if (generation.get() != my) return@execute
                 kill(app)
                 // the killed process must really be gone, otherwise the system may attach the new window to the dying one
                 var n = 0
-                while (n < 30 && generation.get() == my && running(app)) { Thread.sleep(100); n++ }
-                if (generation.get() != my) return@thread
+                while (n < 30 && running(app)) { Thread.sleep(100); n++ }
+                if (generation.get() != my) return@execute
+                if (running(app)) { onDone("старое окно не закрылось"); return@execute }
                 prepare(app)
                 logFile(app).delete()
+                if (generation.get() != my) return@execute
                 val i = Intent().setClassName(app.packageName, ACTIVITY)
                     .putExtra("script", script.absolutePath)
                     .putExtra("log", logFile(app).absolutePath)
                     .putExtra("libdir", root(app).absolutePath)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or (if (adjacent) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0))
+                    // CLEAR_TASK: a new run never resumes the old task of the pygame affinity (that would bring the old window back)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                        (if (adjacent) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0))
                 app.startActivity(i)
                 onDone(null)
             } catch (t: Throwable) {

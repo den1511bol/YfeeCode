@@ -18,7 +18,6 @@ class FakeHost : LP.Host {
     var lastText = ""
     var syntaxCalls = 0
     override fun syntaxError(text: String): String? { syntaxCalls++; return syntax }
-    override fun isRunning() = running
     override fun canAutoLaunch() = auto
     override fun start(text: String): Boolean {
         if (failStart) return false
@@ -181,7 +180,11 @@ fun main() {
         check("manual run from the banner", p.runNow("b") == LP.Result.STARTED && h.starts == 1 && !p.offer)
         p.onTextChanged("c")
         now += 11_000
-        check("preview open: refresh by timer", p.tick() == LP.Result.STARTED && h.starts == 2 && h.kills == 1)
+        check("preview alive in background, no split: banner, no start", p.tick() == LP.Result.OFFER && h.starts == 1 && h.kills == 0 && p.offer)
+        h.auto = true
+        p.onTextChanged("c2")
+        now += 11_000
+        check("split screen: refresh by timer", p.tick() == LP.Result.STARTED && h.starts == 2 && h.kills == 1)
         p.onTextChanged("d")
         p.onStopped()
         check("onStopped hides banner", !p.offer)
@@ -225,7 +228,6 @@ fun main() {
     run {
         val h = object : LP.Host {
             override fun syntaxError(text: String): String? = null
-            override fun isRunning() = false
             override fun canAutoLaunch() = true
             override fun start(text: String): Boolean = throw RuntimeException("boom")
         }
@@ -241,7 +243,6 @@ fun main() {
         val h = object : LP.Host {
             var starts = 0
             override fun syntaxError(text: String): String? { pRef!!.onTextChanged("newer"); return null }
-            override fun isRunning() = false
             override fun canAutoLaunch() = true
             override fun start(text: String): Boolean { starts++; return true }
         }
@@ -254,6 +255,63 @@ fun main() {
         check("newer text pending", p.isPending())
         now += 4000
         check("newer text runs next", p.tick() == LP.Result.STARTED && h.starts == 2)
+    }
+
+    // stale results are dropped: edit during syntax check / start / offer must not leave error, offer or failure for old text
+    run {
+        var pRef: LP? = null
+        val h = object : LP.Host {
+            var auto = true
+            var fail = false
+            var syn: String? = null
+            override fun syntaxError(text: String): String? { pRef!!.onTextChanged("newer"); return syn }
+            override fun canAutoLaunch() = auto
+            override fun start(text: String): Boolean = !fail
+        }
+        val p = LP(h) { now }; pRef = p
+        p.enabled = true; p.intervalSec = 3
+        now = 1000; p.onTextChanged("a"); p.onTextChanged("b"); now += 4000
+        h.syn = "1|x"
+        check("stale syntax error", p.tick() == LP.Result.SYNTAX_ERROR && p.error == null && p.isPending())
+        h.syn = null; h.auto = false; p.onTextChanged("c"); now += 4000
+        check("stale offer dropped", p.tick() == LP.Result.WAITING && !p.offer)
+        h.auto = true; h.fail = true; p.onTextChanged("d"); now += 4000
+        check("stale failure dropped", p.tick() == LP.Result.FAILED && p.failure == null && p.isPending())
+    }
+
+    // stale ok start keeps its own hash as lastRunHash and does not clear flags of the newer text
+    run {
+        var pRef: LP? = null
+        val h = object : LP.Host {
+            var starts = 0
+            override fun syntaxError(text: String): String? = null
+            override fun canAutoLaunch() = true
+            override fun start(text: String): Boolean { starts++; pRef!!.onTextChanged("a"); return true }
+        }
+        val p = LP(h) { now }; pRef = p
+        p.enabled = true; p.intervalSec = 3
+        now = 1000; p.onTextChanged("a"); p.onTextChanged("b"); now += 4000
+        check("run b, editor back to a", p.tick() == LP.Result.STARTED && h.starts == 1)
+        now += 4000
+        check("a differs from last run (b): runs", p.tick() == LP.Result.STARTED && h.starts == 2)
+    }
+
+    // runNow does not run in parallel with tick (and the other way round)
+    run {
+        var pRef: LP? = null
+        var inner: LP.Result? = null
+        val h = object : LP.Host {
+            var starts = 0
+            override fun syntaxError(text: String): String? { inner = pRef!!.runNow("zzz"); return null }
+            override fun canAutoLaunch() = true
+            override fun start(text: String): Boolean { starts++; return true }
+        }
+        val p = LP(h) { now }; pRef = p
+        p.enabled = true; p.intervalSec = 3
+        now = 1000; p.onTextChanged("a"); p.onTextChanged("b"); now += 4000
+        check("tick runs, nested runNow is refused", p.tick() == LP.Result.STARTED && inner == LP.Result.WAITING && h.starts == 1)
+        val h2 = FakeHost(); val p2 = lp(h2)
+        check("runNow after tick works", p2.runNow("x") == LP.Result.STARTED && p2.runNow("y") == LP.Result.STARTED && h2.starts == 2)
     }
 
     println("LivePreviewTest: $total checks, $fails failed")

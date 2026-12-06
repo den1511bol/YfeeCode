@@ -9,6 +9,10 @@ package dev.yfeeeee.yfeecode
  *  - the text is compared by hash with the text of the last run: no restart if it has not changed (an edit and its undo cost nothing);
  *  - there is no queue of restarts: only the latest text matters (one "pending" slot); the host keeps one process and a restart
  *    is kill + start of a new one;
+ *  - without split screen the timer never starts or restarts the window (even when the preview lives in the background):
+ *    it only shows the OFFER banner, the start happens on the user's tap ([runNow]);
+ *  - results (error / offer / failure) are recorded only for the text that is still current; a stale result is dropped;
+ *  - [tick] and [runNow] never run in parallel (one "ticking" slot), so an old run cannot overwrite the hash of a newer one;
  *  - a syntax error is reported and the process is NOT started (the previous preview keeps running);
  *  - the editor text is never changed here: on any failure the text stays in the editor.
  *
@@ -20,9 +24,7 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
     interface Host {
         /** Result of the existing syntax_check ("line|message") or null when the text compiles. */
         fun syntaxError(text: String): String?
-        /** Is the preview process alive now. */
-        fun isRunning(): Boolean
-        /** May the preview be started without taking the screen away from the editor (split screen). */
+        /** May the preview be (re)started by the timer without taking the screen away from the editor (split screen only). */
         fun canAutoLaunch(): Boolean
         /** Saves the file and (re)starts the preview: kills the old process if there is one. false = could not start. */
         fun start(text: String): Boolean
@@ -96,12 +98,13 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
         try {
             val err = host.syntaxError(text)
             if (err != null) {
-                synchronized(this) { attemptedHash = h; error = err; offer = false }
-                return Result.SYNTAX_ERROR
+                return recordSyntax(h, err)
             }
-            if (!(host.isRunning() || host.canAutoLaunch())) {
-                synchronized(this) { attemptedHash = h; offer = true; error = null }
-                return Result.OFFER
+            if (!host.canAutoLaunch()) {
+                return synchronized(this) {
+                    if (h != curHash) Result.WAITING // edited meanwhile: the banner is for the newer text
+                    else { attemptedHash = h; offer = true; error = null; Result.OFFER }
+                }
             }
             return finishStart(text, h)
         } finally {
@@ -112,21 +115,32 @@ class LivePreview(private val host: Host, private val clock: () -> Long) {
     /** Manual run (the play button or the banner): ignores the switch and the pause, but checks the syntax first. */
     fun runNow(text: String): Result {
         val h = hash(text)
-        val err = host.syntaxError(text)
-        if (err != null) {
-            synchronized(this) { attemptedHash = h; error = err; offer = false }
-            return Result.SYNTAX_ERROR
+        // not in parallel with tick() (or another runNow): WAITING = busy, try again
+        val busy = synchronized(this) { if (ticking) true else { ticking = true; false } }
+        if (busy) return Result.WAITING
+        try {
+            val err = host.syntaxError(text)
+            if (err != null) return recordSyntax(h, err)
+            return finishStart(text, h)
+        } finally {
+            synchronized(this) { ticking = false }
         }
-        return finishStart(text, h)
+    }
+
+    private fun recordSyntax(h: Long, err: String): Result {
+        synchronized(this) {
+            if (h == curHash) { attemptedHash = h; error = err; offer = false }
+        }
+        return Result.SYNTAX_ERROR
     }
 
     private fun finishStart(text: String, h: Long): Result {
         val ok = try { host.start(text) } catch (_: Throwable) { false }
         synchronized(this) {
             if (ok) {
-                lastRunHash = h; attemptedHash = null
-                offer = false; error = null; failure = null
-            } else {
+                lastRunHash = h // the start really happened with this text, whatever the editor holds now
+                if (h == curHash) { attemptedHash = null; offer = false; error = null; failure = null }
+            } else if (h == curHash) {
                 attemptedHash = h; failure = "не удалось запустить предпросмотр"
             }
         }
