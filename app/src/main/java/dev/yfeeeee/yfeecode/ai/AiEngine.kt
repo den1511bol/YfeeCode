@@ -34,6 +34,8 @@ data class AiResult(
 object AiEngine {
     private const val IDLE_UNLOAD_MS = 120_000L
 
+    const val NO_FIM = "Эта модель не умеет дописывать код по месту курсора. Выбери Qwen2.5-Coder в настройках «ИИ-помощник»: чат и правки работают и с этой."
+
     /** Сообщение для задач правок, когда код не помещается в окно контекста модели. */
     const val TOO_BIG = "Код слишком большой для этой модели, выдели фрагмент поменьше."
 
@@ -99,16 +101,32 @@ object AiEngine {
         } catch (_: Throwable) { }
     }
 
-    /** Размер окна контекста для выбранной модели и ОЗУ: 2048 для 0.5B или слабого телефона, иначе 4096. */
+    /** Размер окна контекста для выбранной модели и ОЗУ: 2048 для 0.5B или слабого телефона, 6144 для 7B на 10+ ГБ, иначе 4096. */
     fun ctxFor(ctx: Context): Int {
         val app = ctx.applicationContext
-        val smallModel = try { AiPrefs.selected(app).id.contains("0_5b") } catch (_: Throwable) { false }
-        return if (smallModel || ModelLogic.needsSmallModel(ModelCatalog.totalRamMb(app))) 2048 else 4096
+        return try { ModelCatalog.ctxFor(AiPrefs.selected(app), ModelCatalog.totalRamMb(app)) } catch (_: Throwable) { ModelLogic.CTX_NORMAL }
+    }
+
+    /** Число потоков llama: количество больших ядер (по максимальной частоте из sysfs), 2..6; без данных: ядра минус 2 в пределах 2..4. */
+    private fun threadCount(): Int {
+        val cores = Runtime.getRuntime().availableProcessors()
+        val freqs = ArrayList<Long>()
+        try {
+            for (i in 0 until cores) {
+                val f = File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")
+                if (f.canRead()) f.readText().trim().toLongOrNull()?.let { freqs.add(it) }
+            }
+        } catch (_: Throwable) { }
+        return ModelLogic.pickThreads(freqs, cores)
     }
 
     /** Предупреждение о малой ОЗУ или null. */
     fun memoryWarning(ctx: Context): String? {
-        val mb = ModelCatalog.totalRamMb(ctx.applicationContext)
+        val app = ctx.applicationContext
+        val mb = ModelCatalog.totalRamMb(app)
+        val m = try { AiPrefs.selected(app) } catch (_: Throwable) { null }
+        if (m != null && !ModelCatalog.fits(m, mb))
+            return String.format(java.util.Locale.US, "Модели %s может не хватить памяти (%.1f ГБ ОЗУ): выбери модель поменьше.", m.title, mb / 1024.0)
         return if (ModelLogic.needsSmallModel(mb)) String.format(java.util.Locale.US, "Мало памяти (%.1f ГБ ОЗУ): помощник может работать медленно, лучше лёгкая модель 0.5B.", mb / 1024.0) else null
     }
 
@@ -161,7 +179,7 @@ object AiEngine {
                 val out = LlamaBridge.chat(msgs, toParams(spec)) { piece ->
                     sb.append(piece); n++
                     val now = SystemClock.uptimeMillis()
-                    if (now - last > 50) { last = now; partial = sb.toString() }
+                    if (now - last > 50) { last = now; partial = sb.toString(); statusText = "Пишу ответ… " + n + " ток." }
                     !cancelled
                 }
                 val err = LlamaBridge.lastError()
@@ -186,6 +204,9 @@ object AiEngine {
 
     /** Дописывание кода (FIM) между [prefix] и [suffix]. В AiResult.text только вставка. */
     fun complete(ctx: Context, prefix: String, suffix: String, onDone: (AiResult) -> Unit) {
+        // модели без FIM-обучения (не Coder) дописывают код мусором: честно отказываем
+        val noFim = try { !AiPrefs.selected(ctx.applicationContext).fim } catch (_: Throwable) { false }
+        if (noFim) { onDone(AiResult("", false, NO_FIM)); return }
         submit(ctx, onDone) {
             val nc = nCtx // локальная копия: ensureLoaded уже выставил размер окна для этого запроса
             val spec = Prompts.fimSpec(nc)
@@ -270,20 +291,27 @@ object AiEngine {
             loadedPath = null
             modelLoaded = false
         }
-        statusText = "Загружаю модель…"
-        val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
-        val ok = LlamaBridge.load(f.absolutePath, ctxSize, threads)
+        val model = AiPrefs.selected(app)
+        val totalMb = ModelCatalog.totalRamMb(app)
+        // модель, которой заведомо не хватит памяти, не отображаем: систему убьёт приложение, а не вернёт ошибку
+        if (!ModelLogic.canLoad(totalMb, model.ramNeededMb(ctxSize))) {
+            return ModelLogic.loadFailMessage(model.title, ModelCatalog.smallerThan(model)?.title, true)
+        }
+        statusText = ModelLogic.LOAD_HINT + "…"
+        val threads = threadCount()
+        val ok = try { LlamaBridge.load(f.absolutePath, ctxSize, threads) } catch (t: Throwable) { false }
         if (!ok) {
             modelLoaded = false
             loadedPath = null
             val e = LlamaBridge.lastError()
             if (e == LlamaBridge.CANCELLED || cancelled) return LOAD_CANCELLED
-            return "Не удалось загрузить модель" + (if (e.isNotBlank()) ": $e" else ". Возможно, не хватает памяти.")
+            val oom = e.isBlank() || e.contains("memory", true) || e.contains("alloc", true) || e.contains("памят", true)
+            return ModelLogic.loadFailMessage(model.title, ModelCatalog.smallerThan(model)?.title, oom) + (if (e.isNotBlank()) " ($e)" else "")
         }
         loadedPath = f.absolutePath
         loadedCtx = ctxSize
         modelLoaded = true
-        statusText = "Думаю…"
+        statusText = "Думаю… (большая модель отвечает медленно)".takeIf { model.paramsB >= 7.0 } ?: "Думаю…"
         return null
     }
 

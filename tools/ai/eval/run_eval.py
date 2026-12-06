@@ -8,7 +8,7 @@ Examples:
   python3 tools/ai/eval/run_eval.py --model 1.5b --ids py_prime,tg_fsm --greedy
   python3 tools/ai/eval/run_eval.py --model 1.5b --rescore /tmp/ai/eval/runs/<run>/answers.jsonl
 
-Env: YFEE_MODELS_DIR (default /tmp/ai/models; files q05.gguf, q15.gguf), YFEE_EVAL_DIR (default /tmp/ai/eval).
+Env: YFEE_MODELS_DIR (default /tmp/ai/models; files q05.gguf, q15.gguf, q4b.gguf, q7b.gguf), YFEE_EVAL_DIR (default /tmp/ai/eval).
 Results: <eval dir>/results/<time>-<model>.json, raw answers: <eval dir>/runs/<time>-<model>/answers.jsonl.
 The system prompt is not stored here: PromptDump takes it from Prompts.kt, so edit Prompts.kt and rerun.
 """
@@ -25,7 +25,8 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 import score  # noqa: E402
 
-MODELS = {"0.5b": "q05.gguf", "1.5b": "q15.gguf"}
+# 3b/4b: tier "3B" of the app is Qwen3-4B-Instruct-2507 (Qwen2.5-Coder-3B is research-only licensed); 7b: Qwen2.5-Coder-7B
+MODELS = {"0.5b": "q05.gguf", "1.5b": "q15.gguf", "3b": "q4b.gguf", "4b": "q4b.gguf", "7b": "q7b.gguf"}
 
 
 def sh(cmd, **kw):
@@ -35,6 +36,7 @@ def sh(cmd, **kw):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="1.5b", choices=sorted(MODELS))
+    ap.add_argument("--model-path", default="", help="explicit GGUF path (overrides the file taken from --model)")
     ap.add_argument("--cats", default="", help="categories: web,python,tgbot,heroku,fim (comma separated)")
     ap.add_argument("--kinds", default="", help="kinds: chat,edit,generate,fim")
     ap.add_argument("--ids", default="", help="task ids, comma separated")
@@ -91,7 +93,7 @@ def main():
             sys.exit("PromptDump failed:\n" + p.stderr.decode("utf-8", "replace"))
         binary = subprocess.run([os.path.join(HERE, "build_eval.sh"), "static"], check=True, capture_output=False,
                                 stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()[-1]
-        model_path = os.path.join(models_dir, MODELS[a.model])
+        model_path = a.model_path or os.path.join(models_dir, MODELS[a.model])
         answers_path = os.path.join(run_dir, "answers.jsonl")
         cmd = [binary, "--model", model_path, "--in", prompts_path, "--out", answers_path,
                "--ctx", str(a.ctx), "--threads", str(a.threads), "--reps", str(a.reps)]
