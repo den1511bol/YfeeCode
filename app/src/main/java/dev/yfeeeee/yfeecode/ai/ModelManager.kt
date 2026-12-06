@@ -150,6 +150,7 @@ object ModelManager {
     }
 
     private fun refreshLocked(app: Context) {
+        AiPrefs.pinActive(app) // old install: freeze the model that was in use before a bigger one lands on disk
         val sel = AiPrefs.selected(app)
         if (verifying.get()) { publishState(State.Verifying); return }
         val id = dlId(app)
@@ -160,8 +161,9 @@ object ModelManager {
                 cleanPartial(app)
             } else {
                 val v = query(app, id, m)
-                if (v == null) { // row is gone (user cleared it)
+                if (v == null) { // row is gone: the user cancelled it in the system shade = opt-out, do not restart on every launch
                     sp(app).edit().remove(K_DL_ID).remove(K_DL_MODEL).apply()
+                    if (readyFile(app, m) == null) { AiPrefs.userOptOut = true; AiPrefs.save(app) }
                 } else {
                     when (v.kind) {
                         ModelLogic.Kind.QUEUED -> { setNote(v.message); publishState(State.Queued, m.id) }
@@ -282,6 +284,8 @@ object ModelManager {
     private fun cleanPartial(ctx: Context) {
         val dir = modelsDir(ctx) ?: return
         val keep = HashSet<String>()
+        // a live download row owns its file: never delete it from under DownloadManager
+        if (dlId(ctx) >= 0) ModelCatalog.byId(sp(ctx).getString(K_DL_MODEL, ""))?.let { keep.add(it.fileName); keep.add(it.fileName + ".tmp") }
         for (m in ModelCatalog.models) readyFile(ctx, m)?.let { keep.add(it.name) }
         dir.listFiles()?.forEach { f ->
             if (f.isFile && f.name !in keep && (f.name.endsWith(".gguf") || f.name.endsWith(".gguf.tmp"))) {
@@ -293,10 +297,20 @@ object ModelManager {
     private fun isBusy(s: State) = s is State.Queued || s is State.WaitingWifi || s is State.Downloading
     private fun isBusyNow() = isBusy(cur)
 
+    /** A download is running or being checked (UI: do not offer anything new meanwhile). */
+    fun isDownloading(): Boolean = isBusyNow() || verifying.get()
+
+    /** Re-reads the situation after a change of the active model / files; [cur] is reset so a shown failure does not stick. */
+    private fun settle(app: Context) {
+        if (cur is State.Failed) cur = State.NotDownloaded
+        try { refreshLocked(app) } catch (_: Exception) { publishState(State.NotDownloaded) }
+    }
+
     /** Explicit start (button). Resets the opt-out flag and the failure counter; ignored while a download runs. */
-    fun startDownload(ctx: Context, model: ModelInfo, wifiOnly: Boolean) {
+    fun startDownload(ctx: Context, model: ModelInfo, wifiOnly: Boolean): Boolean {
         val app = ctx.applicationContext
-        if (!ModelLogic.canStartManually(isBusyNow() || verifying.get())) return
+        if (!ModelLogic.canStartManually(isBusyNow() || verifying.get())) return false
+        AiPrefs.pinActive(app)
         AiPrefs.userOptOut = false
         // the first model becomes active by itself; with a ready active model the new one waits for "Use"
         if (readyFile(app, AiPrefs.selected(app)) == null) AiPrefs.modelId = model.id
@@ -305,12 +319,14 @@ object ModelManager {
         setNote("")
         publishState(if (wifiOnly) State.WaitingWifi else State.Queued, model.id) // immediate feedback, repeated taps are ignored
         bg("ai-model-start") { enqueue(app, model, wifiOnly) }
+        return true
     }
 
     /** Restarts a running download with the current network type: drop + enqueue in the background under one lock. */
     fun restartDownload(ctx: Context, model: ModelInfo, wifiOnly: Boolean) {
         val app = ctx.applicationContext
         if (verifying.get()) return
+        AiPrefs.pinActive(app)
         AiPrefs.userOptOut = false
         AiPrefs.save(app)
         sp(app).edit().putInt(K_FAIL + model.id, 0).apply()
@@ -374,7 +390,7 @@ object ModelManager {
             cleanPartial(app)
             AiPrefs.userOptOut = true
             AiPrefs.save(app)
-            publishState(State.NotDownloaded, AiPrefs.selected(app).id)
+            settle(app) // Ready when the active model is on disk and no other download is running
         }
     }
 
@@ -382,9 +398,11 @@ object ModelManager {
     fun setActive(ctx: Context, m: ModelInfo): Boolean {
         val app = ctx.applicationContext
         if (readyFile(app, m) == null) return false
-        AiPrefs.modelId = m.id
-        AiPrefs.save(app)
-        publishState(State.Ready, m.id)
+        synchronized(lock) {
+            AiPrefs.modelId = m.id
+            AiPrefs.save(app)
+            settle(app) // a download of another model keeps its state
+        }
         return true
     }
 
@@ -394,9 +412,11 @@ object ModelManager {
      */
     fun delete(ctx: Context, m: ModelInfo) {
         val app = ctx.applicationContext
-        gen.incrementAndGet() // an older verify thread sees this and stays silent
-        verifying.set(false)
         synchronized(lock) {
+            if (verifying.get() && curTarget == m.id) { // only the check of this very model is cancelled
+                gen.incrementAndGet() // an older verify thread sees this and stays silent
+                verifying.set(false)
+            }
             if (sp(app).getString(K_DL_MODEL, "") == m.id) dropDownload(app)
             try { fileOf(app, m)?.delete() } catch (_: Exception) { }
             readyPathOf(app, m)?.let { try { it.delete() } catch (_: Exception) { } }
@@ -408,8 +428,7 @@ object ModelManager {
             }
             if (left.isEmpty()) AiPrefs.userOptOut = true
             AiPrefs.save(app)
-            val sel = AiPrefs.selected(app)
-            if (readyFile(app, sel) != null) publishState(State.Ready, sel.id) else publishState(State.NotDownloaded, sel.id)
+            settle(app)
         }
     }
 

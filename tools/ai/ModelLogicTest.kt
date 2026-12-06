@@ -142,6 +142,21 @@ fun main() {
     check("load fail text with smaller", L.loadFailMessage("Qwen2.5-Coder 7B", "Qwen3 4B", true).contains("не хватает памяти") && L.loadFailMessage("Qwen2.5-Coder 7B", "Qwen3 4B", true).contains("Qwen3 4B"))
     check("load fail text smallest", !L.loadFailMessage("0.5B", null, false).contains("поменьше"))
     check("load hint", L.LOAD_HINT == "Загрузка модели может занять до минуты")
+    // active model of an old install (empty id) is pinned, a later bigger download must not take over
+    check("pin: empty id and a ready model", L.shouldPinActive("", true))
+    check("pin: nothing on disk, nothing to pin", !L.shouldPinActive("", false))
+    check("pin: id already set", !L.shouldPinActive("qwen25coder-1_5b", true))
+    check("biggestReady picks the biggest", L.biggestReady(mapOf("a" to 1117320768L, "b" to 2497281120L)) == "b")
+    check("biggestReady of none is null", L.biggestReady(emptyMap()) == null)
+    val pinned = if (L.shouldPinActive("", true)) L.biggestReady(mapOf("small" to 1117320768L)) else null
+    check("pin keeps the old model after a bigger one appears", pinned == "small" && L.shouldPinActive("small", true).not())
+    // RAM thresholds of the auto-pick ladder
+    val ladder = mapOf("7b" to L.Pick("m7", 4683073536L), "3b" to L.Pick("m4", 2497281120L), "1_5b" to L.Pick("m15", 1117320768L), "0_5b" to L.Pick("m05", 491400064L))
+    check("pick: 7200 MB -> 7B", L.pickId(7200, -1, ladder) == "m7")
+    check("pick: 7199 MB -> 3B", L.pickId(7199, -1, ladder) == "m4")
+    check("pick: 4600 MB -> 3B", L.pickId(4600, -1, ladder) == "m4")
+    check("pick: 4599 MB -> 1.5B", L.pickId(4599, -1, ladder) == "m15")
+    check("pick: 2799 MB -> 0.5B", L.pickId(2799, -1, ladder) == "m05")
     println("checks: $total, failed: $fails")
     if (fails > 0) System.exit(1)
 }

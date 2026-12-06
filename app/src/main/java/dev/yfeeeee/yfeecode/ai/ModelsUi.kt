@@ -27,7 +27,7 @@ private val UiMuted = Color(0xFFA87F81)
  * [restart]: the running download is stuck waiting for Wi-Fi; accepting restarts it over mobile data.
  */
 @Composable
-fun DownloadDialog(model: ModelInfo?, restart: Boolean = false, onClose: () -> Unit) {
+fun DownloadDialog(model: ModelInfo?, restart: Boolean = false, onStarted: (Boolean) -> Unit = {}, onClose: () -> Unit) {
     if (model == null) return
     val ctx = LocalContext.current
     val onWifi = remember(model) { ModelManager.onWifi(ctx) }
@@ -38,7 +38,8 @@ fun DownloadDialog(model: ModelInfo?, restart: Boolean = false, onClose: () -> U
     val mobile = kind == ModelLogic.Confirm.NO_WIFI || kind == ModelLogic.Confirm.MOBILE_BIG
     val go = {
         val wifiOnly = ModelLogic.requestWifiOnly(AiPrefs.wifiOnly, mobile)
-        if (restart) ModelManager.restartDownload(ctx, model, wifiOnly) else ModelManager.startDownload(ctx, model, wifiOnly)
+        val ok = if (restart) { ModelManager.restartDownload(ctx, model, wifiOnly); true } else ModelManager.startDownload(ctx, model, wifiOnly)
+        onStarted(ok)
     }
     if (kind == ModelLogic.Confirm.NONE && !ramWarn) {
         LaunchedEffect(model) { go(); onClose() }
@@ -67,6 +68,7 @@ fun UpgradeOfferHost() {
     val ctx = LocalContext.current
     var offer by remember { mutableStateOf<ModelInfo?>(null) }
     var pending by remember { mutableStateOf<ModelInfo?>(null) }
+    var rejected by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(2000) // prefs and ready markers are loaded by ModelManager.init
         offer = try { AiPrefs.upgradeOffer(ctx) } catch (_: Throwable) { null }
@@ -79,14 +81,14 @@ fun UpgradeOfferHost() {
             text = { Text("Для вашего телефона подходит " + o.title + " (" + ModelLogic.formatSize(o.sizeBytes) + "). Она точнее, но отвечает медленнее. Текущая модель останется, переключаться можно в настройках «ИИ-помощник».") },
             confirmButton = {
                 Button(
-                    onClick = { close(); offer = null; pending = o },
+                    onClick = { offer = null; pending = o }, // the offer is closed only when the download really starts or is declined
                     colors = ButtonDefaults.buttonColors(containerColor = UiGreen, contentColor = Color.Black)
                 ) { Text("Скачать") }
             },
             dismissButton = { TextButton(onClick = { close(); offer = null }) { Text("Позже", color = UiRed) } }
         )
     }
-    DownloadDialog(pending) { pending = null }
+    DownloadDialog(pending, onStarted = { rejected = !it }) { pending = null; if (!rejected) close(); rejected = false }
 }
 
 /** Model list of the settings: size, RAM need, "recommended" mark, buttons Download / Use / Delete. */

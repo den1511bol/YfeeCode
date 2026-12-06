@@ -43,13 +43,21 @@ object AiPrefs {
     fun selected(ctx: Context): ModelInfo {
         ModelCatalog.byId(modelId)?.let { return it }
         val ready = ModelManager.readyIds(ctx)
-        ModelCatalog.models.filter { it.id in ready }.maxByOrNull { it.sizeBytes }?.let { return it }
+        ModelLogic.biggestReady(ModelCatalog.models.filter { it.id in ready }.associate { it.id to it.sizeBytes })
+            ?.let { id -> ModelCatalog.byId(id)?.let { return it } }
         return ModelCatalog.recommended(ctx)
+    }
+
+    /** Writes the active model into prefs if it is empty while a model is on disk (call before any new download can finish). */
+    fun pinActive(ctx: Context) {
+        if (!ModelLogic.shouldPinActive(modelId, ModelManager.readyIds(ctx).isNotEmpty())) return
+        modelId = selected(ctx).id
+        save(ctx)
     }
 
     /** One-time offer: a smarter model than the active ready one exists for this phone (null = nothing to offer). */
     fun upgradeOffer(ctx: Context): ModelInfo? {
-        if (upgradeOffered) return null
+        if (upgradeOffered || !enabled || ModelManager.isDownloading()) return null
         val ready = ModelManager.readyIds(ctx)
         val active = selected(ctx)
         if (active.id !in ready) return null

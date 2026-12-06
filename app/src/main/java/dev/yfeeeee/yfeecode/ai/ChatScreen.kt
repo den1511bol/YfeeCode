@@ -210,7 +210,7 @@ private fun Chip(label: String, on: Boolean = false, onClick: () -> Unit) {
 private fun ModelStatusCard() {
     val ctx = LocalContext.current
     val st = ModelManager.state
-    val warn = remember { AiEngine.memoryWarning(ctx) }
+    val warn = remember(AiPrefs.modelId, st) { AiEngine.memoryWarning(ctx) }
     val busy = st is ModelManager.State.Queued || st is ModelManager.State.WaitingWifi || st is ModelManager.State.Downloading
     // активная модель готова: её состояние не зависит от загрузки другой модели в фоне
     val ready = remember(st, AiPrefs.modelId) { ModelManager.isReady(ctx) }

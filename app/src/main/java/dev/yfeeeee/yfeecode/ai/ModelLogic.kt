@@ -76,12 +76,18 @@ object ModelLogic {
         return f.count { it * 4 >= top * 3 }.coerceIn(2, 6)
     }
 
+    /** Old installs have no saved active model while a model is on disk: pin it, or a later bigger download would take over silently. */
+    fun shouldPinActive(modelId: String, anyReady: Boolean): Boolean = modelId.isEmpty() && anyReady
+
+    /** Fallback active model when the saved id is unknown: the biggest one on disk (id -> size), null = none on disk. */
+    fun biggestReady(readySizes: Map<String, Long>): String? = readySizes.maxByOrNull { it.value }?.key
+
     /** One catalog row for the auto-pick: id and file size (the 14B never takes part: it is chosen by hand only). */
     data class Pick(val id: String, val sizeBytes: Long)
 
     /**
      * Auto-pick by phone. Ladder (RAM in MB, thresholds sit below the nominal GB because the system reports less):
-     * >=11000 (12 GB) -> 7B, >=7200 (8 GB) -> 7B if there is room on disk else 3B, >=4600 (5 GB) -> 3B,
+     * >=7200 (8 GB and more, 12 GB included) -> 7B if there is room on disk else 3B, >=4600 (5 GB) -> 3B,
      * >=2800 (3 GB) -> 1.5B, else 0.5B. [ladder] = ids from the biggest to the smallest as "7b", "3b", "1_5b", "0_5b" keys.
      * A tier whose file is not on disk and does not fit into [freeBytes] is skipped for the next one down.
      * [onDisk]: ids already downloaded (they need no space).

@@ -204,6 +204,8 @@ object AiEngine {
 
     /** Дописывание кода (FIM) между [prefix] и [suffix]. В AiResult.text только вставка. */
     fun complete(ctx: Context, prefix: String, suffix: String, onDone: (AiResult) -> Unit) {
+        // сначала общие проблемы (модель не скачана / ИИ выключен), потом NO_FIM
+        problem(ctx)?.let { onDone(AiResult("", false, it)); return }
         // модели без FIM-обучения (не Coder) дописывают код мусором: честно отказываем
         val noFim = try { !AiPrefs.selected(ctx.applicationContext).fim } catch (_: Throwable) { false }
         if (noFim) { onDone(AiResult("", false, NO_FIM)); return }
