@@ -167,17 +167,39 @@ class AiActionHost(val state: EditorState) {
             val end = if (state.hasSel) state.selEnd else pos
             busy = "Генерирую…"
             // в непустой файл вставляется фрагмент без обвязки документа
-            AiEngine.chat(ctx, Prompts.generate(description, state.lang, fragment = !empty, nCtx = AiEngine.ctxFor(ctx)), Prompts.PAGE) { r ->
-                busy = null
+            val msgs = Prompts.generate(description, state.lang, fragment = !empty, nCtx = AiEngine.ctxFor(ctx))
+            val lang = state.lang
+            fun deliver(r: AiResult) {
                 // пустой/пробельный файл заменяется целиком: original пустой, чтобы accept не искал пробелы в тексте
                 if (empty) finishEdit(r, "Новый файл по описанию", 0, base.length, "", base)
                 else finishEdit(r, "Вставка по описанию", pos, end, base.substring(pos, end), base)
             }
+            // @yfeeeee: самопроверка — для целого файла на Python настоящий compile(); при ошибке один раз просим модель исправить
+            fun run(m: List<Pair<String, String>>, repairsLeft: Int) {
+                AiEngine.chat(ctx, m, Prompts.PAGE) { r ->
+                    val err = if (empty && lang == Lang.PYTHON && r.ok && !r.cancelled && !r.truncated && repairsLeft > 0) syntaxError(AiLogic.extractEdit(r.text)) else null
+                    if (err == null) { busy = null; deliver(r); return@chat }
+                    busy = "Нашёл ошибку, исправляю…"
+                    val fixMsgs = m + listOf(
+                        "assistant" to r.text,
+                        "user" to ("В коде синтаксическая ошибка: " + err + ". Исправь и верни весь файл целиком одним блоком кода, без пояснений.")
+                    )
+                    if (!AiLogic.fits(fixMsgs.takeLast(3), AiEngine.promptBudget(Prompts.forCtx(Prompts.PAGE, AiEngine.ctxFor(ctx)), ctx))) { busy = null; deliver(r); return@chat }
+                    run(fixMsgs, repairsLeft - 1)
+                }
+            }
+            run(msgs, 1)
         } catch (t: Throwable) {
             busy = null
             message = "Не удалось запустить ИИ: " + (t.message ?: t.javaClass.simpleName)
         }
     }
+
+    /** Текст ошибки синтаксиса Python («строка N: …») или null, если код в порядке или проверка недоступна. */
+    private fun syntaxError(code: String): String? = try {
+        val r = com.chaquo.python.Python.getInstance().getModule("syntax_check").callAttr("check", code).toString()
+        if (r.isBlank()) null else if ('|' in r) "строка " + r.substringBefore('|') + ": " + r.substringAfter('|') else r
+    } catch (_: Throwable) { null }
 
     private fun finishEdit(r: AiResult, title: String, s: Int, e: Int, original: String, base: String, prefix: String = "", appendToEnd: Boolean = false) {
         if (!r.ok) { message = r.error; return }
