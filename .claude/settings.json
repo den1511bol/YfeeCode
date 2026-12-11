@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "yfeeeee-tools": {
+      "source": { "source": "github", "repo": "den1511bol/codemap" }
+    }
+  },
+  "enabledPlugins": {
+    "codemap@yfeeeee-tools": true
+  }
+}
