@@ -51,6 +51,25 @@ object AiLogic {
         return out
     }
 
+    /**
+     * Склейка продолжения с уже написанным: если модель повторила хвост написанного, повтор отрезается.
+     * Если у [acc] остался открытый блок кода, а продолжение начинается с ограждения, оно убирается.
+     */
+    fun joinContinuation(acc: String, next: String): String {
+        var t = next
+        if (parse(acc).lastOrNull().let { it is Segment.Code && !it.closed }) {
+            val first = t.trimStart().lines().firstOrNull().orEmpty()
+            if (first.trimStart().startsWith("```")) t = t.trimStart().lines().drop(1).joinToString("\n")
+        }
+        val tail = acc.takeLast(120)
+        var k = minOf(tail.length, t.length)
+        while (k >= 12) {
+            if (t.startsWith(tail.takeLast(k))) { t = t.substring(k); break }
+            k--
+        }
+        return t
+    }
+
     /** Первый блок кода (закрытый или оборванный по лимиту), либо null. */
     fun firstCode(src: String): String? =
         parse(src).firstOrNull { it is Segment.Code && it.code.isNotBlank() }?.let { (it as Segment.Code).code }

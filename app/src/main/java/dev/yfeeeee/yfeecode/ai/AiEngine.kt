@@ -36,6 +36,10 @@ object AiEngine {
 
     const val NO_FIM = "Эта модель не умеет дописывать код по месту курсора. Выбери Qwen2.5-Coder в настройках «ИИ-помощник»: чат и правки работают и с этой."
 
+    /** @yfeeeee: сколько раз ответ автоматически дописывается после обрыва по лимиту токенов. */
+    const val MAX_CONTINUES = 2
+    const val CONTINUE_PROMPT = "Продолжи ответ ровно с места обрыва. Не повторяй уже написанное и не начинай заново."
+
     /** Сообщение для задач правок, когда код не помещается в окно контекста модели. */
     const val TOO_BIG = "Код слишком большой для этой модели, выдели фрагмент поменьше."
 
@@ -167,38 +171,59 @@ object AiEngine {
         // задачи правок (strict): код резать нельзя, лучше честно отказать, чем получить ответ на огрызок
         if (strict && !AiLogic.fits(messages, promptBudget(spec, ctx))) { onDone(AiResult("", false, TOO_BIG)); return }
         submit(ctx, onDone) {
-            var attempt = 0
             val nc = nCtx // локальная копия: ensureLoaded уже выставил размер окна для этого запроса
-            var budget = (nc - spec.maxTokens - 64).coerceAtLeast(256)
-            var result: AiResult? = null
-            while (result == null) {
-                val msgs = if (strict) messages else AiLogic.fitLast(AiLogic.trimHistory(messages, budget), budget)
-                val sb = StringBuilder()
-                var n = 0
-                var last = 0L
-                val out = LlamaBridge.chat(msgs, toParams(spec)) { piece ->
-                    sb.append(piece); n++
-                    val now = SystemClock.uptimeMillis()
-                    if (now - last > 50) { last = now; partial = sb.toString(); statusText = "Пишу ответ… " + n + " ток." }
-                    !cancelled
-                }
-                val err = LlamaBridge.lastError()
-                val text = if (out.isNotBlank()) out else sb.toString()
-                if (text.isBlank() && !cancelled && err.isNotBlank() && err != LlamaBridge.CANCELLED) {
-                    if (!strict && attempt < 2 && AiLogic.isContextOverflow(err)) {
-                        attempt++; budget = budget * 2 / 3
-                        partial = ""
-                        continue // повтор с сокращённой историей
+            val budget0 = (nc - spec.maxTokens - 64).coerceAtLeast(256)
+            // одна генерация по списку сообщений (с автоповтором при переполнении контекста)
+            fun generate(src: List<Pair<String, String>>): AiResult {
+                var attempt = 0
+                var budget = budget0
+                var result: AiResult? = null
+                while (result == null) {
+                    val msgs = if (strict) src else AiLogic.fitLast(AiLogic.trimHistory(src, budget), budget)
+                    val sb = StringBuilder()
+                    var n = 0
+                    var last = 0L
+                    val base = partial
+                    val out = LlamaBridge.chat(msgs, toParams(spec)) { piece ->
+                        sb.append(piece); n++
+                        val now = SystemClock.uptimeMillis()
+                        if (now - last > 50) { last = now; partial = base + sb.toString(); statusText = "Пишу ответ… " + n + " ток." }
+                        !cancelled
                     }
-                    result = AiResult("", false, "Ошибка ядра ИИ: $err")
-                } else {
-                    partial = text
-                    // n считает куски колбэка, а не токены: у предела (почти все токены) смотрим ещё и на вид ответа
-                    val truncated = !cancelled && (n >= spec.maxTokens - 1 || (n * 5 >= spec.maxTokens * 4 && AiLogic.looksTruncated(text)))
-                    result = AiResult(text, true, cancelled = cancelled, truncated = truncated)
+                    val err = LlamaBridge.lastError()
+                    val text = if (out.isNotBlank()) out else sb.toString()
+                    if (text.isBlank() && !cancelled && err.isNotBlank() && err != LlamaBridge.CANCELLED) {
+                        if (!strict && attempt < 2 && AiLogic.isContextOverflow(err)) {
+                            attempt++; budget = budget * 2 / 3
+                            continue // повтор с сокращённой историей
+                        }
+                        result = AiResult("", false, "Ошибка ядра ИИ: $err")
+                    } else {
+                        // n считает куски колбэка, а не токены: у предела (почти все токены) смотрим ещё и на вид ответа
+                        val truncated = !cancelled && (n >= spec.maxTokens - 1 || (n * 5 >= spec.maxTokens * 4 && AiLogic.looksTruncated(text)))
+                        result = AiResult(text, true, cancelled = cancelled, truncated = truncated)
+                    }
                 }
+                return result
             }
-            result
+            partial = ""
+            var res = generate(messages)
+            // @yfeeeee: автопродолжение — ответ упёрся в лимит токенов: до двух раз просим дописать с места обрыва
+            var acc = res.text
+            var rounds = 0
+            while (!strict && res.ok && res.truncated && !cancelled && rounds < MAX_CONTINUES) {
+                val conv = messages + listOf("assistant" to acc, "user" to CONTINUE_PROMPT)
+                if (!AiLogic.fits(conv.takeLast(3), budget0)) break // продолжение не влезает в окно: остановимся честно
+                rounds++
+                partial = acc
+                statusText = "Дописываю… ($rounds)"
+                val next = generate(conv)
+                if (!next.ok || next.text.isBlank()) break
+                acc += AiLogic.joinContinuation(acc, next.text)
+                res = next.copy(text = acc)
+            }
+            partial = acc
+            res.copy(text = acc)
         }
     }
 
