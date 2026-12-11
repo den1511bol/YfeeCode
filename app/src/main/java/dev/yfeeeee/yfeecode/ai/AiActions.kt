@@ -41,7 +41,8 @@ enum class AiAction(val label: String) {
     COMMENT("Добавить комментарии"),
     TESTS("Написать тесты"),
     ASK("Спросить про код (чат)"),
-    GENERATE("Сгенерировать по описанию")
+    GENERATE("Сгенерировать по описанию"),
+    GENERATE_PARTS("Большой файл по частям (Python)")
 }
 
 /** Предложение ИИ: заменить [start, end) на [text] (для вставки start == end). */
@@ -69,6 +70,8 @@ class Proposal(
 class AiActionHost(val state: EditorState) {
     var menuOpen by mutableStateOf(false)
     var describeOpen by mutableStateOf(false)
+    /** @yfeeeee: диалог описания открыт для режима «по частям». */
+    var describeParts by mutableStateOf(false)
     var busy by mutableStateOf<String?>(null)
     var proposal by mutableStateOf<Proposal?>(null)
     var message by mutableStateOf<String?>(null)
@@ -147,7 +150,8 @@ class AiActionHost(val state: EditorState) {
                         finishEdit(r, "Тесты ($what)", base.length, base.length, "", base, prefix = "\n\n", appendToEnd = true)
                     }
                 }
-                AiAction.GENERATE -> describeOpen = true
+                AiAction.GENERATE -> { describeParts = false; describeOpen = true }
+                AiAction.GENERATE_PARTS -> { describeParts = true; describeOpen = true }
             }
         } catch (t: Throwable) {
             busy = null
@@ -189,6 +193,64 @@ class AiActionHost(val state: EditorState) {
                 }
             }
             run(msgs, 1)
+        } catch (t: Throwable) {
+            busy = null
+            message = "Не удалось запустить ИИ: " + (t.message ?: t.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * @yfeeeee: большой файл по частям. Модель на 1.5B не вывозит целый файл за один ответ (лимит токенов),
+     * поэтому: 1) короткий план (3–6 частей), 2) каждая часть отдельным запросом с планом и сигнатурами уже написанного,
+     * 3) сборка и настоящая проверка синтаксиса Python.
+     */
+    fun generateByParts(ctx: Context, description: String) {
+        try {
+            describeOpen = false
+            describeParts = false
+            message = null
+            if (busy != null || AiEngine.generating) { message = "Помощник занят, подожди или нажми «Стоп»."; return }
+            if (state.lang != Lang.PYTHON || state.text.isNotBlank()) { message = "Режим «по частям» работает для пустого файла на Python."; return }
+            val base = state.text
+            busy = "Составляю план…"
+            val sys = "system" to Prompts.systemFor(description, Lang.PYTHON, false, 900, force = true)
+            val planAsk = "Задача: " + description + "\n\nСоставь план одного Python-файла из 3–6 частей. Каждая часть одной строкой в виде «имя: что делает» " +
+                "(имя функции или класса). Только список, без кода и пояснений."
+            AiEngine.chat(ctx, listOf(sys, "user" to planAsk), Prompts.CHAT) { pr ->
+                if (!pr.ok || pr.cancelled) { busy = null; if (!pr.ok) message = pr.error; return@chat }
+                val parts = pr.text.lines().map { it.trim().trimStart('-', '*', ' ').replaceFirst(Regex("^\\d+[.)]\\s*"), "") }
+                    .filter { it.contains(':') && it.length in 5..200 }.take(6)
+                if (parts.size < 2) { busy = null; message = "Не удалось составить план. Попробуй описать задачу подробнее или используй обычную генерацию."; return@chat }
+                val plan = parts.joinToString("\n") { "- " + it }
+                val acc = StringBuilder()
+                fun step(i: Int) {
+                    if (i >= parts.size) {
+                        busy = null
+                        val code = acc.toString().trim('\n')
+                        finishEdit(AiResult("```python\n" + code + "\n```", true), "Новый файл по частям", 0, base.length, "", base)
+                        val err = syntaxError(code)
+                        if (err != null) message = "Файл собран из " + parts.size + " частей, но проверка нашла ошибку: " + err + ". Её можно поправить действием «Исправить ошибки»."
+                        return
+                    }
+                    busy = "Часть " + (i + 1) + " из " + parts.size + ": " + parts[i].substringBefore(':').take(40) + "…"
+                    val sigs = acc.lines().filter { it.trimStart().startsWith("def ") || it.trimStart().startsWith("class ") || it.startsWith("import ") || it.startsWith("from ") }
+                        .joinToString("\n").take(1200)
+                    val last = i == parts.size - 1
+                    val ask = "Задача: " + description + "\n\nПлан файла:\n" + plan +
+                        (if (sigs.isNotBlank()) "\n\nУже написано (только заголовки):\n" + sigs else "") +
+                        "\n\nНапиши ТОЛЬКО часть " + (i + 1) + ": " + parts[i] + ". Не повторяй уже написанное. " +
+                        (if (i == 0) "Начни с нужных import. " else "") +
+                        (if (last) "В конце добавь блок if __name__ == \"__main__\". " else "Блок if __name__ не пиши. ") +
+                        "Выведи ТОЛЬКО один блок кода, без пояснений."
+                    AiEngine.chat(ctx, listOf(sys, "user" to ask), Prompts.PAGE) { r ->
+                        if (!r.ok || r.cancelled) { busy = null; if (!r.ok) message = r.error; return@chat }
+                        val piece = AiLogic.extractEdit(r.text).trim('\n')
+                        if (piece.isNotBlank()) { if (acc.isNotEmpty()) acc.append("\n\n"); acc.append(piece) }
+                        step(i + 1)
+                    }
+                }
+                step(0)
+            }
         } catch (t: Throwable) {
             busy = null
             message = "Не удалось запустить ИИ: " + (t.message ?: t.javaClass.simpleName)
@@ -323,7 +385,7 @@ fun AiEditorUi(host: AiActionHost, syntaxError: String?, onOpenChat: () -> Unit)
 
     if (host.describeOpen) DescribeDialog(
         onCancel = { host.describeOpen = false },
-        onOk = { host.generate(ctx, it) }
+        onOk = { if (host.describeParts) host.generateByParts(ctx, it) else host.generate(ctx, it) }
     )
 
     if (host.explainOpen) AlertDialog(
