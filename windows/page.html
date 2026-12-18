@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YfeeCode PC</title><link rel="icon" href="/icon.png">
+<style>
+:root{--bg:#10121a;--bg2:#171a26;--bg3:#1f2333;--line:#2a2f45;--text:#e8eaf2;--mut:#9aa1b8;
+--acc:#e5484d;--acc2:#ff6b6f;--ok:#3fb96b;--warn:#e8a33d;--mono:Consolas,"Cascadia Code",Menlo,monospace}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--text);
+font:14px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;overflow:hidden}
+button{background:var(--bg3);color:var(--text);border:1px solid var(--line);border-radius:9px;
+padding:6px 12px;cursor:pointer;font:inherit}button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.primary:hover{background:var(--acc2)}button:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:var(--bg2);color:var(--text);border:1px solid var(--line);
+border-radius:9px;padding:7px 10px;font:inherit}input:focus,select:focus,textarea:focus{outline:1px solid var(--acc)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#333a55;border-radius:6px}
+/* sidebar */
+#side{width:196px;flex:none;background:var(--bg2);border-right:1px solid var(--line);
+display:flex;flex-direction:column;padding:14px 10px;gap:4px}
+#logo{display:flex;align-items:center;gap:10px;padding:2px 8px 14px}
+#logo img{width:38px;height:38px;border-radius:10px}
+#logo b{font-size:17px}#logo small{display:block;color:var(--mut);font-weight:400}
+.nav{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:11px;cursor:pointer;color:var(--mut)}
+.nav:hover{background:var(--bg3);color:var(--text)}.nav.on{background:var(--bg3);color:#fff;
+box-shadow:inset 3px 0 0 var(--acc)}
+#sideFoot{margin-top:auto;color:var(--mut);font-size:12px;padding:8px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+section{display:none;flex:1;min-height:0;flex-direction:column}section.on{display:flex}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);
+background:var(--bg2);flex-wrap:wrap}.bar .sp{flex:1}.mut{color:var(--mut)} .small{font-size:12px}
+/* code */
+#codeWrap{flex:1;display:flex;min-height:0}
+#tree{width:240px;flex:none;border-right:1px solid var(--line);overflow:auto;padding:8px;background:var(--bg2)}
+.tnode{padding:4px 8px;border-radius:7px;cursor:pointer;white-space:nowrap;color:var(--mut)}
+.tnode:hover{background:var(--bg3);color:var(--text)}.tnode.sel{background:var(--bg3);color:#fff}
+.tkids{margin-left:14px;border-left:1px solid var(--line);padding-left:4px}
+#edCol{flex:1;display:flex;flex-direction:column;min-width:0}
+#tabs{display:flex;gap:4px;padding:6px 8px 0;overflow-x:auto;background:var(--bg2)}
+.tab{padding:6px 12px;border-radius:9px 9px 0 0;background:var(--bg);color:var(--mut);cursor:pointer;white-space:nowrap}
+.tab.on{color:#fff;box-shadow:inset 0 2px 0 var(--acc)}.tab .x{margin-left:8px;color:var(--mut)}
+.tab .x:hover{color:var(--acc2)}
+#edWrap{flex:1;position:relative;min-height:0;background:#0c0e15}
+#gutter{position:absolute;left:0;top:0;bottom:0;width:52px;padding:12px 8px 12px 0;text-align:right;
+color:#565e7a;font:13px/1.55 var(--mono);overflow:hidden;user-select:none;border-right:1px solid var(--line)}
+#hl,#ed{position:absolute;left:52px;right:0;top:0;bottom:0;margin:0;padding:12px 14px;
+font:14px/1.55 var(--mono);white-space:pre;overflow:auto;tab-size:4}
+#hl{pointer-events:none;color:#d6dae8}#ed{background:transparent;color:transparent;caret-color:#fff;
+border:0;resize:none;outline:none}
+#ed::selection{background:rgba(229,72,77,.35)}
+.tk-kw{color:#ff7a93}.tk-str{color:#a7d97c}.tk-num{color:#ffb86b}.tk-com{color:#6b7390;font-style:italic}
+.tk-fn{color:#7cc7ff}.tk-cls{color:#ffd479}.tk-tag{color:#ff7a93}.tk-attr{color:#c792ea}
+#ac{position:absolute;background:var(--bg3);border:1px solid var(--line);border-radius:10px;
+min-width:200px;max-height:240px;overflow:auto;display:none;z-index:5;box-shadow:0 10px 30px #000a}
+#ac div{padding:6px 12px;cursor:pointer;font-family:var(--mono);font-size:13px}
+#ac div.on{background:var(--acc);color:#fff}#ac small{color:var(--mut);margin-left:8px}
+#ac div.on small{color:#ffd7d8}
+#outPanel{height:210px;flex:none;border-top:1px solid var(--line);display:flex;flex-direction:column;background:#0c0e15}
+#outPanel.hide{display:none}
+#out{flex:1;overflow:auto;margin:0;padding:10px 14px;font:13px/1.5 var(--mono);white-space:pre-wrap}
+#outRow{display:flex;gap:8px;padding:8px;border-top:1px solid var(--line)}#outRow input{flex:1;font-family:var(--mono)}
+/* terminal */
+#termOut{flex:1;overflow:auto;margin:0;padding:14px;font:13.5px/1.55 var(--mono);white-space:pre-wrap;background:#0a0c12}
+#termRow{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--bg2)}
+#termRow input{flex:1;font-family:var(--mono)}
+/* cards / lessons / games / ai */
+.scroll{flex:1;overflow:auto;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{margin:0 0 6px}.card:hover{border-color:var(--acc)}
+.badge{display:inline-block;background:var(--acc);color:#fff;border-radius:20px;padding:1px 9px;font-size:11px;margin-left:6px}
+.badge.gray{background:var(--bg3);color:var(--mut)}
+.progress{height:9px;background:var(--bg3);border-radius:6px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.lessonRow,.prRow{display:flex;gap:10px;align-items:center;padding:10px 14px;border:1px solid var(--line);
+border-radius:12px;margin-bottom:8px;background:var(--bg2);cursor:pointer}
+.lessonRow:hover,.prRow:hover{border-color:var(--acc)}
+.theory{white-space:pre-wrap;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px}
+.theory .code{display:block;font-family:var(--mono);color:#a7d97c;margin:2px 0}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:12px}
+.opt.good{border-color:var(--ok);background:#17301f}.opt.bad{border-color:var(--acc);background:#351a1e}
+.chip{display:inline-block;margin:4px;padding:8px 13px;border-radius:10px;background:var(--bg3);
+border:1px solid var(--line);cursor:pointer;font-family:var(--mono)}
+.chip:hover{border-color:var(--acc)}.chip.used{opacity:.3;pointer-events:none}
+.answer{min-height:46px;border:1px dashed var(--line);border-radius:12px;padding:6px;margin:10px 0;font-family:var(--mono)}
+textarea.code{width:100%;font-family:var(--mono);min-height:180px}
+/* chat */
+#chatWrap{flex:1;display:flex;min-height:0}
+#aiSide{width:340px;flex:none;border-right:1px solid var(--line);overflow:auto;padding:14px;background:var(--bg2)}
+#aiSide h3{margin:16px 0 8px}#aiSide h3:first-child{margin-top:0}
+.model{border:1px solid var(--line);border-radius:13px;padding:11px 12px;margin-bottom:9px;background:var(--bg)}
+.model .row{display:flex;gap:7px;align-items:center;margin-top:8px;flex-wrap:wrap}
+#chatCol{flex:1;display:flex;flex-direction:column;min-width:0}
+#msgs{flex:1;overflow:auto;padding:18px}
+.msg{max-width:860px;margin:0 auto 14px;padding:13px 16px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{background:#2a1d24;border:1px solid #4a2b33;margin-left:auto}
+.msg.ai{background:var(--bg2);border:1px solid var(--line)}
+.msg pre{background:#0a0c12;border:1px solid var(--line);border-radius:11px;padding:12px;overflow:auto;
+font:13px/1.5 var(--mono);white-space:pre}
+.msg .codebar{display:flex;gap:7px;margin:-4px 0 8px}
+#chatRow{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--bg2)}
+#chatRow textarea{flex:1;resize:none;height:52px}
+/* settings/modal/toast */
+.form{max-width:760px}.form label{display:block;margin:14px 0 5px;color:var(--mut)}
+.form input[type=text],.form input[type=number],.form select,.form textarea{width:100%}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:20}
+#modalBox{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px;
+width:min(920px,94vw);max-height:90vh;overflow:auto}
+#modalBox pre{background:#0a0c12;border:1px solid var(--line);border-radius:11px;padding:12px;
+overflow:auto;font:12.5px/1.5 var(--mono);max-height:38vh}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--bg3);
+border:1px solid var(--acc);border-radius:12px;padding:11px 18px;display:none;z-index:30;max-width:90vw}
+</style></head><body>
+<nav id="side">
+ <div id="logo"><img src="/icon.png"><div><b>YfeeCode</b><small>PC · @yfeeeee</small></div></div>
+ <div class="nav on" data-sec="code">💻 Код</div>
+ <div class="nav" data-sec="term">⌨️ Терминал</div>
+ <div class="nav" data-sec="learn">🎓 Уроки</div>
+ <div class="nav" data-sec="games">🎮 Игры</div>
+ <div class="nav" data-sec="ai">🤖 ИИ</div>
+ <div class="nav" data-sec="settings">⚙️ Настройки</div>
+ <div id="sideFoot"></div>
+</nav>
+<main>
+<!-- КОД -->
+<section id="sec-code" class="on">
+ <div class="bar">
+  <button onclick="newFile()">📄 Файл</button><button onclick="newFolder()">📁 Папка</button>
+  <select id="tplSel"><option value="">Шаблон…</option></select>
+  <span class="sp"></span>
+  <button onclick="aiAction('explain')" title="ИИ объяснит код">🤖 Объясни</button>
+  <button onclick="aiAction('fix')" title="ИИ исправит код">🤖 Исправь</button>
+  <button onclick="aiAction('improve')" title="ИИ улучшит код">🤖 Улучши</button>
+  <button onclick="formatCode()" title="Форматировать + автоисправление">✨ Формат</button>
+  <button onclick="checkCode()">✓ Проверка</button>
+  <button onclick="saveFile()" title="Ctrl+S">💾</button>
+  <button class="primary" onclick="runFile()" title="Ctrl+Enter">▶ Запуск</button>
+  <button onclick="stopRun()">⏹</button>
+ </div>
+ <div id="codeWrap">
+  <div id="tree"></div>
+  <div id="edCol">
+   <div id="tabs"></div>
+   <div id="edWrap"><div id="gutter">1</div><pre id="hl"></pre>
+    <textarea id="ed" spellcheck="false" placeholder="Открой файл слева или создай новый. Ctrl+Space — автодополнение, Ctrl+S — сохранить, Ctrl+Enter — запуск."></textarea>
+    <div id="ac"></div>
+   </div>
+   <div id="outPanel">
+    <div class="bar" style="padding:6px 12px"><b>Вывод</b><span class="mut small" id="runInfo"></span>
+     <span class="sp"></span><button onclick="document.getElementById('out').textContent=''">Очистить</button>
+     <button onclick="document.getElementById('outPanel').classList.toggle('hide')">Свернуть</button></div>
+    <pre id="out"></pre>
+    <div id="outRow"><input id="stdin" placeholder="Ввод для программы (input) — Enter отправить">
+     <button onclick="sendStdin()">Отправить</button></div>
+   </div>
+  </div>
+ </div>
+</section>
+<!-- ТЕРМИНАЛ -->
+<section id="sec-term">
+ <div class="bar"><b>Терминал</b>
+  <select id="shellSel"><option value="powershell">PowerShell</option><option value="cmd">cmd</option>
+  <option value="python">Python REPL</option><option value="bash">bash</option></select>
+  <button class="primary" onclick="startTerm()">▶ Запустить</button>
+  <button onclick="stopTerm()">⏹ Остановить</button>
+  <span class="mut small">Команды выполняются в рабочей папке. Не настоящий PTY: полноэкранные программы (vim и т.п.) не подойдут.</span>
+ </div>
+ <pre id="termOut">Нажми «Запустить».</pre>
+ <div id="termRow"><input id="termIn" placeholder="Команда… (стрелки ↑↓ — история)">
+  <button onclick="sendTerm()">Выполнить</button></div>
+</section>
+<!-- УРОКИ -->
+<section id="sec-learn"><div class="scroll" id="learnView"></div></section>
+<!-- ИГРЫ -->
+<section id="sec-games">
+ <div class="bar"><b>Игры на pygame</b><span class="mut" id="pgInfo"></span></div>
+ <div class="scroll"><div class="grid" id="gamesGrid"></div>
+ <p class="mut">«Создать и играть» копирует игру в твою рабочую папку вместе с движком pgame — дальше меняй код как хочешь, это твой проект. Управление: стрелки/WASD, мышь, пробел, Esc.</p></div>
+</section>
+<!-- ИИ -->
+<section id="sec-ai">
+ <div id="chatWrap">
+  <div id="aiSide">
+   <h3>Режим ИИ</h3>
+   <select id="aiMode" style="width:100%">
+    <option value="local">Локальная модель на этом ПК (llama.cpp + GPU)</option>
+    <option value="remote">По сети: Ollama / LM Studio / LocalAI / телефон</option>
+   </select>
+   <div id="aiLocal">
+    <h3>Каталог моделей (GGUF)</h3><div id="catalog"></div>
+    <h3>Мои модели</h3><div id="myModels"></div>
+    <h3>Импорт своей GGUF</h3>
+    <input type="file" id="ggufFile" accept=".gguf" style="width:100%">
+    <div style="display:flex;gap:7px;margin-top:7px">
+     <input id="ggufPath" placeholder="…или путь к файлу на ПК" style="flex:1">
+     <button onclick="importPath()">Импорт</button></div>
+    <h3>Поиск на Hugging Face</h3>
+    <div style="display:flex;gap:7px"><input id="hfQ" placeholder="например Qwen3.5" style="flex:1">
+     <button onclick="hfSearch()">Найти</button></div>
+    <div id="hfResults" style="margin-top:9px"></div>
+    <h3>Движок</h3>
+    <button onclick="updateEngine()">⬆ Обновить движок llama.cpp</button>
+    <p class="mut small">Нужен, если новая модель (Qwen3.5 / Nanbeige) не запускается на встроенном движке. Скачает свежий Vulkan-билд с GitHub.</p>
+    <pre id="engineLog" class="small" style="white-space:pre-wrap"></pre>
+    <h3>Лог движка</h3><pre id="llamaLog" class="small" style="white-space:pre-wrap"></pre>
+   </div>
+   <div id="aiRemote" style="display:none">
+    <h3>Endpoint (OpenAI-совместимый)</h3>
+    <select id="remotePreset" style="width:100%">
+     <option value="http://127.0.0.1:11434/v1">Ollama (этот ПК)</option>
+     <option value="http://127.0.0.1:1234/v1">LM Studio (этот ПК)</option>
+     <option value="http://127.0.0.1:8080/v1">LocalAI (этот ПК)</option>
+     <option value="">Другой адрес / телефон в Wi-Fi…</option>
+    </select>
+    <label class="mut small">Адрес (…/v1). Для телефона: http://IP-телефона:порт/v1 — телефон и ПК в одной Wi-Fi сети, сервер на телефоне должен слушать 0.0.0.0.</label>
+    <input id="remoteUrl" style="width:100%">
+    <label class="mut small">API-ключ (если нужен)</label>
+    <input id="remoteKey" style="width:100%" placeholder="обычно пусто">
+    <div style="display:flex;gap:7px;margin-top:9px">
+     <button class="primary" onclick="remoteCheck()">Проверить и получить модели</button></div>
+    <label class="mut small">Модель</label>
+    <select id="remoteModel" style="width:100%"></select>
+    <p class="mut small" id="remoteInfo"></p>
+   </div>
+  </div>
+  <div id="chatCol">
+   <div class="bar"><b>Чат с ИИ</b><span class="mut small" id="aiStatus"></span><span class="sp"></span>
+    <label class="small"><input type="checkbox" id="attachFile"> приложить текущий файл</label>
+    <button onclick="clearChat()">Очистить</button></div>
+   <div id="msgs"></div>
+   <div id="chatRow"><textarea id="chatIn" placeholder="Спроси что-нибудь… Enter — отправить, Shift+Enter — новая строка"></textarea>
+    <button class="primary" onclick="sendChat()">Отправить</button></div>
+  </div>
+ </div>
+</section>
+<!-- НАСТРОЙКИ -->
+<section id="sec-settings"><div class="scroll"><div class="form" id="settingsForm"></div></div></section>
+</main>
+<div id="modal"><div id="modalBox"></div></div>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+let S=null, toastT=null;
+function toast(m,ms=3500){const t=$("toast");t.textContent=m;t.style.display="block";
+ clearTimeout(toastT);toastT=setTimeout(()=>t.style.display="none",ms)}
+async function api(path,body){const r=await fetch(path,body!==undefined?{method:"POST",
+ headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+ const d=await r.json().catch(()=>({error:"пустой ответ сервера"}));
+ if(d.error)throw new Error(d.error);return d}
+function fmtSize(n){if(!n)return"0 Б";const u=["Б","КБ","МБ","ГБ"];let i=0;
+ while(n>=1024&&i<3){n/=1024;i++}return n.toFixed(n>=100?0:1)+" "+u[i]}
+document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>{
+ document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("on",x===n));
+ document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="sec-"+n.dataset.sec));
+ if(n.dataset.sec==="learn")renderLearnHome();
+ if(n.dataset.sec==="ai")refreshModels();
+ if(n.dataset.sec==="settings")renderSettings();
+});
+function gotoSec(name){document.querySelector(`.nav[data-sec="${name}"]`).click()}
+/* ============ РЕДАКТОР / ФАЙЛЫ ============ */
+let tabs=[], curTab=-1, curJob=null, jobTimer=null;
+const langOf=p=>({py:"py",js:"js",mjs:"js",html:"html",htm:"html",css:"css",cpp:"cpp",cc:"cpp",c:"cpp",
+ cs:"cs",json:"json",md:"md",txt:"txt",bat:"bat",ps1:"ps1",sh:"sh",kt:"kt",java:"java"})[(p.split(".").pop()||"").toLowerCase()]||"txt";
+const KW={py:"def class return if elif else for while import from as try except finally with lambda pass break continue and or not in is None True False print len range str int float list dict set append self async await yield raise global nonlocal assert del print input open type isinstance enumerate zip map filter sum min max abs round sorted reversed".split(" "),
+js:"const let var function return if else for while class extends new this import from export default async await try catch finally throw typeof instanceof of in switch case break continue console log document window Math JSON Promise".split(" "),
+cpp:"int void class struct public private protected virtual static const return if else for while switch case break continue namespace using include cout cin endl string vector bool true false nullptr new delete this template typename auto".split(" "),
+cs:"using namespace class public private protected static void int string bool var return if else for while foreach new this Console WriteLine true false null async await Task List".split(" "),
+css:"color background margin padding border display flex grid width height font-size position absolute relative center solid".split(" ")};
+KW.java=KW.cs; KW.kt=KW.java;
+const SNIP={py:[["def …():","def name():\n    "],["if …:","if cond:\n    "],["for i in range","for i in range(10):\n    "],
+ ["class …:","class Name:\n    def __init__(self):\n        "],["print(f…)","print(f\"{}\")"],["try/except","try:\n    \nexcept Exception as e:\n    print(e)"],
+ ["if __name__","if __name__ == \"__main__\":\n    main()"]],
+js:[["function","function name() {\n  \n}"],["arrow","const f = () => {\n  \n}"],["console.log","console.log()"],["for","for (let i = 0; i < 10; i++) {\n  \n}"]]};
+
+function highlight(code,lang){
+ let s=esc(code);
+ const stash=[];const keep=(cls,txt)=>{stash.push(`<span class="${cls}">${txt}</span>`);return "\x01"+(stash.length-1)+"\x02"};
+ // comments & strings first (on escaped text)
+ if(lang==="html"){
+   s=s.replace(/(&lt;!--[\s\S]*?--&gt;)/g,m=>keep("tk-com",m));
+   s=s.replace(/(&lt;\/?[a-zA-Z][\w-]*)/g,m=>keep("tk-tag",m));
+   s=s.replace(/([\w-]+)=(&quot;[^&]*?&quot;|"[^"]*")/g,(m,a,v)=>keep("tk-attr",a)+"="+keep("tk-str",v));
+ }else{
+   if(["js","cpp","cs","css","java","kt"].includes(lang))
+     s=s.replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)/g,m=>keep("tk-com",m));
+   if(["py","sh","ps1"].includes(lang))s=s.replace(/(#[^\n]*)/g,m=>keep("tk-com",m));
+   s=s.replace(/("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)/g,m=>keep("tk-str",m));
+   const kw=(KW[lang]||[]);
+   if(kw.length)s=s.replace(new RegExp("\\b("+kw.join("|")+")\\b","g"),m=>keep("tk-kw",m));
+   s=s.replace(/\b(\d+(?:\.\d+)?)\b/g,m=>keep("tk-num",m));
+   s=s.replace(/\b([A-Za-z_]\w*)(?=\s*\()/g,m=>keep("tk-fn",m));
+   s=s.replace(/\b([A-Z]\w*)\b/g,m=>keep("tk-cls",m));
+ }
+ return s.replace(/\x01(\d+)\x02/g,(m,i)=>stash[+i])+"\n";
+}
+const ed=$("ed"),hl=$("hl"),gutter=$("gutter");
+function renderEditor(){
+ const t=tabs[curTab];const code=ed.value;
+ hl.innerHTML=highlight(code,t?langOf(t.path):"txt");
+ const n=code.split("\n").length;
+ gutter.textContent=Array.from({length:n},(_,i)=>i+1).join("\n");
+ syncScroll();
+}
+function syncScroll(){hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft;gutter.scrollTop=ed.scrollTop}
+ed.addEventListener("scroll",syncScroll);
+let saveTimer=null;
+ed.addEventListener("input",()=>{const t=tabs[curTab];if(t){t.text=ed.value;t.dirty=true;renderTabs()}
+ renderEditor();maybeAutocomplete();
+ if(S&&S.settings.autosave&&t){clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveFile(true),1200)}});
+ed.addEventListener("keydown",e=>{
+ const t=tabs[curTab];
+ if(e.ctrlKey&&e.key.toLowerCase()==="s"){e.preventDefault();saveFile()}
+ else if(e.ctrlKey&&e.key==="Enter"){e.preventDefault();runFile()}
+ else if(e.ctrlKey&&e.key===" "){e.preventDefault();showAutocomplete(true)}
+ else if(acOn&&["ArrowDown","ArrowUp","Enter","Tab","Escape"].includes(e.key)){acKey(e)}
+ else if(e.key==="Tab"){e.preventDefault();insertText(" ".repeat(S?S.settings.tab_size:4))}
+ else if(e.key==="Enter"){ // автоотступ
+   const pos=ed.selectionStart,before=ed.value.slice(0,pos);
+   const line=before.split("\n").pop();const indent=(line.match(/^\s*/)||[""])[0];
+   const extra=/[:{(\[]\s*$/.test(line)?" ".repeat(S?S.settings.tab_size:4):"";
+   if(indent||extra){e.preventDefault();insertText("\n"+indent+extra);renderEditor()}
+ }else if("([{".includes(e.key)){e.preventDefault();insertPair(e.key)}
+ else if("\"'".includes(e.key)&&ed.selectionStart===ed.selectionEnd){
+   const next=ed.value[ed.selectionStart];
+   if(next!==e.key){e.preventDefault();insertPair(e.key)}}
+});
+function insertText(txt){const a=ed.selectionStart,b=ed.selectionEnd;
+ ed.value=ed.value.slice(0,a)+txt+ed.value.slice(b);
+ ed.selectionStart=ed.selectionEnd=a+txt.length;
+ ed.dispatchEvent(new Event("input"))}
+function insertPair(open){const close={"(" :")","[":"]","{":"}",'"':'"',"'":"'"}[open];
+ const a=ed.selectionStart,b=ed.selectionEnd,sel=ed.value.slice(a,b);
+ ed.value=ed.value.slice(0,a)+open+sel+close+ed.value.slice(b);
+ ed.selectionStart=a+1;ed.selectionEnd=a+1+sel.length;
+ ed.dispatchEvent(new Event("input"))}
+/* автодополнение */
+let acOn=false,acItems=[],acIdx=0,acWord="";
+function maybeAutocomplete(){
+ const pos=ed.selectionStart,before=ed.value.slice(0,pos);
+ const m=before.match(/[A-Za-z_]\w{1,}$/);
+ if(!m){hideAc();return}
+ showAutocomplete(false,m[0]);
+}
+function showAutocomplete(force,word){
+ const t=tabs[curTab];const lang=t?langOf(t.path):"py";
+ const pos=ed.selectionStart,before=ed.value.slice(0,pos);
+ word=word||((before.match(/[A-Za-z_]\w*$/)||[""])[0]);
+ acWord=word;
+ const words=new Set([...(KW[lang]||[]),...(ed.value.match(/[A-Za-z_]\w{2,}/g)||[])]);
+ acItems=[...words].filter(w=>w.startsWith(word)&&w!==word).slice(0,12).map(w=>({label:w,insert:w,kind:""}));
+ (SNIP[lang]||[]).filter(([l])=>!word||l.startsWith(word)).forEach(([l,ins])=>
+   acItems.unshift({label:l,insert:ins,kind:"сниппет"}));
+ acItems=acItems.slice(0,14);
+ if(!acItems.length&&!force){hideAc();return}
+ if(!acItems.length){hideAc();return}
+ acOn=true;acIdx=0;drawAc();
+}
+function drawAc(){
+ const ac=$("ac");ac.style.display="block";
+ const lines=ed.value.slice(0,ed.selectionStart).split("\n");
+ const fs=S?S.settings.font_size:14;
+ ac.style.left=Math.min(52+14+(lines[lines.length-1].length-acWord.length)*fs*0.6,innerWidth-320)+"px";
+ ac.style.top=Math.min(12+lines.length*fs*1.55-ed.scrollTop,$("edWrap").clientHeight-250)+"px";
+ ac.innerHTML=acItems.map((it,i)=>`<div class="${i===acIdx?"on":""}" onmousedown="pickAc(${i})">${esc(it.label)}${it.kind?`<small>${it.kind}</small>`:""}</div>`).join("");
+}
+function hideAc(){acOn=false;$("ac").style.display="none"}
+function acKey(e){
+ if(e.key==="Escape"){hideAc();return}
+ e.preventDefault();
+ if(e.key==="ArrowDown")acIdx=Math.min(acIdx+1,acItems.length-1);
+ else if(e.key==="ArrowUp")acIdx=Math.max(acIdx-1,0);
+ else{pickAc(acIdx);return}
+ drawAc();
+}
+function pickAc(i){
+ const it=acItems[i];hideAc();if(!it)return;
+ const pos=ed.selectionStart;
+ ed.value=ed.value.slice(0,pos-acWord.length)+it.insert+ed.value.slice(pos);
+ ed.selectionStart=ed.selectionEnd=pos-acWord.length+it.insert.length;
+ ed.focus();ed.dispatchEvent(new Event("input"));
+}
+ed.addEventListener("blur",()=>setTimeout(hideAc,150));
+/* дерево и вкладки */
+async function refreshTree(){
+ const d=await api("/api/files");
+ $("tree").innerHTML=`<div class="mut small" style="padding:4px 8px" title="${esc(d.root)}">📂 ${esc(d.root)}</div>`+treeHtml(d.tree);
+}
+function treeHtml(nodes){
+ return nodes.map(n=>n.dir
+  ?`<div><div class="tnode" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'':'none'">📁 ${esc(n.name)}
+     <span style="float:right" title="Удалить" onclick="event.stopPropagation();delPath('${esc(n.path)}')">🗑</span></div>
+    <div class="tkids">${treeHtml(n.children||[])}</div></div>`
+  :`<div class="tnode ${tabs[curTab]&&tabs[curTab].path===n.path?"sel":""}" onclick="openFile('${esc(n.path)}')">${fileIcon(n.name)} ${esc(n.name)}
+     <span style="float:right" title="Удалить" onclick="event.stopPropagation();delPath('${esc(n.path)}')">🗑</span></div>`).join("");
+}
+function fileIcon(n){const e=n.split(".").pop().toLowerCase();
+ return {py:"🐍",js:"🟨",html:"🌐",css:"🎨",cpp:"⚙️",c:"⚙️",cs:"🔷",json:"🧾",md:"📝",png:"🖼",jpg:"🖼",gguf:"🧠",txt:"📄"}[e]||"📄"}
+async function openFile(path){
+ const ex=tabs.findIndex(t=>t.path===path);
+ if(ex>=0){switchTab(ex);return}
+ const d=await api("/api/file/read",{path});
+ tabs.push({path,text:d.text,dirty:false});switchTab(tabs.length-1);refreshTree();
+}
+function switchTab(i){curTab=i;const t=tabs[i];ed.value=t?t.text:"";renderTabs();renderEditor();ed.focus()}
+function renderTabs(){
+ $("tabs").innerHTML=tabs.map((t,i)=>`<div class="tab ${i===curTab?"on":""}" onclick="switchTab(${i})">
+  ${fileIcon(t.path)} ${esc(t.path.split("/").pop())}${t.dirty?" ●":""}
+  <span class="x" onclick="event.stopPropagation();closeTab(${i})">✕</span></div>`).join("");
+}
+function closeTab(i){tabs.splice(i,1);curTab=Math.min(curTab,tabs.length-1);
+ ed.value=tabs[curTab]?tabs[curTab].text:"";renderTabs();renderEditor()}
+async function saveFile(silent){
+ const t=tabs[curTab];if(!t)return;
+ await api("/api/file/write",{path:t.path,text:ed.value});
+ t.dirty=false;renderTabs();if(!silent)toast("Сохранено: "+t.path);
+}
+async function newFile(){
+ const name=prompt("Имя файла (можно с папкой: проект/main.py):","main.py");if(!name)return;
+ try{await api("/api/file/create",{path:name,text:""});await refreshTree();openFile(name)}
+ catch(e){toast(e.message)}
+}
+async function newFolder(){
+ const name=prompt("Имя папки:","Новый проект");if(!name)return;
+ try{await api("/api/file/create",{path:name,dir:true});refreshTree()}catch(e){toast(e.message)}
+}
+async function delPath(path){
+ if(!confirm("Удалить «"+path+"»? Это навсегда."))return;
+ await api("/api/file/delete",{path});
+ tabs=tabs.filter(t=>t.path!==path&&!t.path.startsWith(path+"/"));
+ curTab=Math.min(curTab,tabs.length-1);ed.value=tabs[curTab]?tabs[curTab].text:"";
+ renderTabs();renderEditor();refreshTree();
+}
+$("tplSel").onchange=async e=>{
+ const t=S.templates[+e.target.value];e.target.value="";if(!t)return;
+ let name=prompt("Имя файла из шаблона «"+t.title+"»:",t.file);if(!name)return;
+ try{await api("/api/file/create",{path:name,text:t.body});await refreshTree();openFile(name)}
+ catch(err){toast(err.message)}
+};
+/* запуск */
+function outLog(s){const o=$("out");o.textContent+=s;o.scrollTop=o.scrollHeight}
+async function runFile(){
+ const t=tabs[curTab];if(!t){toast("Сначала открой файл");return}
+ $("outPanel").classList.remove("hide");
+ try{
+  const d=await api("/api/run",{path:t.path,text:ed.value});
+  t.dirty=false;renderTabs();
+  if(d.preview){outLog("🌐 Открываю предпросмотр: "+t.path+"\n");window.open(d.preview,"_blank");return}
+  curJob=d.job;$("runInfo").textContent="▶ "+t.path;
+  outLog("\n▶ Запуск "+t.path+"\n");pollJob();
+ }catch(e){outLog("\n⚠ "+e.message+"\n")}
+}
+function pollJob(){
+ clearInterval(jobTimer);let seen=0;
+ jobTimer=setInterval(async()=>{
+  if(!curJob){clearInterval(jobTimer);return}
+  try{const j=await api("/api/job?id="+curJob);
+   if(j.out.length>seen){outLog(j.out.slice(seen));seen=j.out.length}
+   if(j.done){clearInterval(jobTimer);
+    outLog(`\n— завершено, код ${j.code} —\n`);$("runInfo").textContent="";curJob=null;refreshTree()}
+  }catch(e){clearInterval(jobTimer)}
+ },350);
+}
+async function stopRun(){if(curJob){await api("/api/job/stop",{id:curJob});outLog("\n⏹ Остановлено\n")}}
+async function sendStdin(){
+ const v=$("stdin").value;$("stdin").value="";
+ if(curJob)await api("/api/job/input",{id:curJob,text:v});
+ else toast("Программа не запущена");
+}
+$("stdin").addEventListener("keydown",e=>{if(e.key==="Enter")sendStdin()});
+async function formatCode(){
+ const t=tabs[curTab];if(!t)return;
+ try{const d=await api("/api/format",{lang:langOf(t.path),code:ed.value});
+  ed.value=d.code;t.text=d.code;t.dirty=true;renderTabs();renderEditor();
+  toast(d.fixes.length?"Исправлено: "+d.fixes.join("; "):"Отформатировано ✓");
+ }catch(e){toast(e.message)}
+}
+async function checkCode(){
+ const t=tabs[curTab];if(!t)return;
+ const d=await api("/api/check",{lang:langOf(t.path),code:ed.value});
+ toast((d.ok===true?"✓ ":d.ok===false?"⚠ ":"")+d.msg,5000);
+}
+/* ============ ТЕРМИНАЛ ============ */
+let termId=null,termTimer=null,termHist=[],termHistIdx=0;
+async function startTerm(){
+ if(termId)await stopTerm();
+ const d=await api("/api/term/start",{shell:$("shellSel").value});
+ termId=d.id;$("termOut").textContent="— "+d.shell+" запущен —\n";
+ clearInterval(termTimer);
+ termTimer=setInterval(async()=>{
+  if(!termId)return;
+  try{const o=await api("/api/term/out?id="+termId);
+   if(o.out){const el=$("termOut");el.textContent+=o.out;el.scrollTop=el.scrollHeight}
+   if(o.done){clearInterval(termTimer);$("termOut").textContent+="\n— процесс завершён —\n";termId=null}
+  }catch(e){}
+ },300);
+ $("termIn").focus();
+}
+async function stopTerm(){
+ if(termId)await api("/api/term/stop",{id:termId});
+ termId=null;clearInterval(termTimer);
+}
+async function sendTerm(){
+ const v=$("termIn").value;if(!termId){toast("Сначала запусти терминал");return}
+ $("termIn").value="";termHist.push(v);termHistIdx=termHist.length;
+ $("termOut").textContent+="> "+v+"\n";
+ await api("/api/term/input",{id:termId,text:v});
+}
+$("termIn").addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendTerm();
+ else if(e.key==="ArrowUp"){e.preventDefault();
+  if(termHistIdx>0)$("termIn").value=termHist[--termHistIdx]||""}
+ else if(e.key==="ArrowDown"){e.preventDefault();
+  if(termHistIdx<termHist.length)$("termIn").value=termHist[++termHistIdx]||""}
+});
+
+/* ============ УРОКИ И ПРАКТИКА ============ */
+let courses=null,practices=null,curCourse=null,curLesson=null,exIdx=0,exState=null,curPractice=null;
+async function loadLearn(){
+ if(!courses){courses=(await api("/api/lessons")).courses;
+  practices=(await api("/api/practices")).practices}
+}
+function progStats(){
+ const p=S.progress,total=courses.reduce((a,c)=>a+c.lessons.length,0);
+ const done=Object.keys(p.done).length;
+ return {xp:p.xp,level:Math.floor(p.xp/100)+1,streak:p.streak||0,done,total,
+  prDone:Object.keys(p.practice).length};
+}
+async function renderLearnHome(){
+ await loadLearn();const st=progStats();
+ $("learnView").innerHTML=`
+ <h2 style="margin-top:0">Уроки <span class="mut small">из мобильного YfeeCode: ${st.total} уроков, ${practices.length} практических заданий</span></h2>
+ <div class="card" style="margin-bottom:16px">
+  <b>⭐ Уровень ${st.level}</b> · ${st.xp} XP · 🔥 серия ${st.streak} дн. ·
+  уроков пройдено ${st.done}/${st.total} · практики ${st.prDone}/${practices.length}
+  <div class="progress"><i style="width:${st.xp%100}%"></i></div>
+  <span class="mut small">До уровня ${st.level+1}: ${100-st.xp%100} XP. Прогресс хранится в data/progress.json рядом с приложением.</span>
+ </div>
+ <div class="grid">${courses.map(c=>{
+   const done=c.lessons.filter((l,i)=>S.progress.done[c.id+":"+i]).length;
+   const pr=practices.filter(p=>p.course===c.id).length;
+   return `<div class="card" style="cursor:pointer" onclick="openCourse('${c.id}')">
+    <h3>${c.emoji} ${esc(c.title)}</h3>
+    <div class="mut">${c.lessons.length} уроков · ${pr} практик</div>
+    <div class="progress"><i style="width:${c.lessons.length?done/c.lessons.length*100:0}%"></i></div>
+    <span class="mut small">пройдено ${done}/${c.lessons.length}</span></div>`}).join("")}
+ </div>`;
+}
+function openCourse(id){
+ curCourse=courses.find(c=>c.id===id);
+ const pr=practices.filter(p=>p.course===id);
+ $("learnView").innerHTML=`
+ <button onclick="renderLearnHome()">← Все курсы</button>
+ <h2>${curCourse.emoji} ${esc(curCourse.title)}</h2>
+ <h3>Уроки</h3>
+ ${curCourse.lessons.map((l,i)=>`<div class="lessonRow" onclick="openLesson(${i})">
+   <span>${S.progress.done[id+":"+i]?"✅":"⬜"}</span><b>${i+1}. ${esc(l.title)}</b>
+   <span class="mut small">${l.exercises.length} заданий</span></div>`).join("")}
+ <h3 style="margin-top:22px">Практика в редакторе</h3>
+ ${pr.map(p=>`<div class="prRow" onclick="openPractice('${p.id}')">
+   <span>${S.progress.practice[p.id]?"✅":"⬜"}</span><b>${esc(p.title)}</b>
+   <span class="mut small">${esc(p.task.slice(0,80))}…</span></div>`).join("")||'<p class="mut">Нет практик</p>'}`;
+}
+function theoryHtml(t){
+ return esc(t).split("\n").map(ln=>ln.startsWith("&gt;")
+  ?`<span class="code">${ln.slice(4)}</span>`:ln).join("\n");
+}
+function openLesson(i){
+ curLesson=i;exIdx=0;
+ const l=curCourse.lessons[i];
+ $("learnView").innerHTML=`
+ <button onclick="openCourse('${curCourse.id}')">← ${esc(curCourse.title)}</button>
+ <h2>${i+1}. ${esc(l.title)}</h2>
+ <div class="theory">${theoryHtml(l.theory)}</div>
+ <div id="exBox" style="margin-top:16px"></div>`;
+ renderExercise();
+}
+function renderExercise(){
+ const l=curCourse.lessons[curLesson],box=$("exBox");
+ if(exIdx>=l.exercises.length){
+  box.innerHTML=`<div class="card"><h3>🎉 Урок пройден!</h3>
+   <button class="primary" onclick="finishLesson()">Получить XP и дальше</button></div>`;return;
+ }
+ const ex=l.exercises[exIdx];
+ exState={selected:[],used:new Set(),answered:false};
+ box.innerHTML=`<div class="mut small">Задание ${exIdx+1} из ${l.exercises.length}</div>
+  <div class="progress"><i style="width:${exIdx/l.exercises.length*100}%"></i></div>
+  <h3 style="white-space:pre-wrap">${esc(ex.prompt)}</h3>
+  <div id="exBody"></div><div id="exMsg" style="margin:10px 0"></div>`;
+ const body=$("exBody");
+ if(ex.kind==="choice"){
+  body.innerHTML=ex.blocks.map((o,i)=>`<button class="opt" onclick="answerChoice(this,'${esc(o).replace(/'/g,"\\'")}')">${esc(o)}</button>`).join("");
+ }else if(ex.kind==="build"){
+  body.innerHTML=`<div class="answer" id="buildAns"></div>
+   <div id="buildBlocks">${ex.blocks.map((b,i)=>`<span class="chip" id="chip${i}" onclick="pickBlock(${i})">${esc(b)}</span>`).join("")}</div>
+   <div style="margin-top:10px;display:flex;gap:8px">
+    <button onclick="undoBlock()">⌫ Убрать последний</button>
+    <button class="primary" onclick="answerBuild()">Проверить</button></div>`;
+ }else{
+  body.innerHTML=`<textarea class="code" id="typeAns" style="min-height:90px">${esc(ex.prefill||"")}</textarea>
+   <div style="margin-top:10px"><button class="primary" onclick="answerType()">Проверить</button></div>`;
+  $("typeAns").focus();
+ }
+}
+function exDone(ok,explain,right){
+ const msg=$("exMsg");
+ if(ok){msg.innerHTML=`<b style="color:var(--ok)">Верно ✓</b> ${esc(explain||"")}
+   <div style="margin-top:10px"><button class="primary" onclick="exIdx++;renderExercise()">Дальше →</button></div>`}
+ else msg.innerHTML=`<b style="color:var(--acc2)">Не совсем.</b> ${esc(explain||"")}
+   ${right?`<div class="mut">Правильно: <code>${esc(right)}</code></div>`:""}
+   <div style="margin-top:10px"><button onclick="exIdx++;renderExercise()">Понял, дальше →</button></div>`;
+}
+function answerChoice(btn,val){
+ if(exState.answered)return;exState.answered=true;
+ const ex=curCourse.lessons[curLesson].exercises[exIdx];
+ const ok=val===ex.answers[0];
+ btn.classList.add(ok?"good":"bad");
+ exDone(ok,ex.explain,ok?"":ex.answers[0]);
+}
+function pickBlock(i){
+ if(exState.used.has(i))return;
+ const ex=curCourse.lessons[curLesson].exercises[exIdx];
+ exState.used.add(i);exState.selected.push(ex.blocks[i]);
+ $("chip"+i).classList.add("used");
+ $("buildAns").textContent=exState.selected.join(" ");
+}
+function undoBlock(){
+ const ex=curCourse.lessons[curLesson].exercises[exIdx];
+ exState.selected.pop();
+ exState.used=new Set();
+ // пересобрать used по выбранным (первое совпадение)
+ const usedIdx=new Set();
+ exState.selected.forEach(v=>{const i=ex.blocks.findIndex((b,j)=>b===v&&!usedIdx.has(j));
+  if(i>=0)usedIdx.add(i)});
+ exState.used=usedIdx;
+ ex.blocks.forEach((b,i)=>$("chip"+i).classList.toggle("used",usedIdx.has(i)));
+ $("buildAns").textContent=exState.selected.join(" ");
+}
+function answerBuild(){
+ const ex=curCourse.lessons[curLesson].exercises[exIdx];
+ const ok=JSON.stringify(exState.selected)===JSON.stringify(ex.answers);
+ exDone(ok,ex.explain,ok?"":ex.answers.join(" "));
+}
+function tokens(s){return (s.trim().replace(/'/g,'"').match(/[A-Za-z_0-9]+|[^\sA-Za-z_0-9]/g)||[])}
+function answerType(){
+ const ex=curCourse.lessons[curLesson].exercises[exIdx];
+ const val=$("typeAns").value;
+ const py=curCourse.id==="py";
+ const shape=s=>{const st=[],out=[];
+  s.replace(/\t/g,"    ").split("\n").forEach(raw=>{if(!raw.trim())return;
+   const ind=raw.length-raw.trimStart().length;
+   while(st.length&&st[st.length-1]>ind)st.pop();
+   if(!st.length||st[st.length-1]<ind)st.push(ind);
+   out.push([st.length-1,tokens(raw).join(" ")])});return JSON.stringify(out)};
+ const ok=ex.answers.some(a=>(py&&a.includes("\n"))?shape(a)===shape(val)
+   :tokens(a).join(" ")===tokens(val).join(" "));
+ exDone(ok,ex.explain,ok?"":ex.answers[0]);
+}
+async function finishLesson(){
+ const d=await api("/api/progress",{lesson:curCourse.id+":"+curLesson,xp:30});
+ S.progress=d.progress;toast("+XP! Уровень "+(Math.floor(d.progress.xp/100)+1));
+ if(curLesson+1<curCourse.lessons.length)openLesson(curLesson+1);
+ else openCourse(curCourse.id);
+}
+function openPractice(id){
+ curPractice=practices.find(p=>p.id===id);
+ const ext={PYTHON:"py",JS:"js",HTML:"html",CSS:"css",CPP:"cpp",CSHARP:"cs"}[curPractice.lang]||"py";
+ $("learnView").innerHTML=`
+ <button onclick="openCourse('${curCourse.id}')">← ${esc(curCourse.title)}</button>
+ <h2>Практика: ${esc(curPractice.title)}</h2>
+ <div class="theory">${esc(curPractice.task)}</div>
+ <textarea class="code" id="prCode" style="margin-top:14px;min-height:260px">${esc(curPractice.starter)}</textarea>
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+  <button class="primary" onclick="checkPractice()">✓ Проверить</button>
+  <button onclick="practiceToEditor('${ext}')">Открыть в большом редакторе</button>
+  <button onclick="aiHelpPractice()">🤖 Подсказка ИИ</button>
+ </div><div id="prMsg" style="margin-top:12px;white-space:pre-wrap"></div>`;
+}
+async function checkPractice(){
+ const d=await api("/api/practice/check",{id:curPractice.id,code:$("prCode").value});
+ $("prMsg").innerHTML=`<b style="color:${d.ok?"var(--ok)":"var(--acc2)"}">${esc(d.msg)}</b>`;
+ if(d.ok){const r=await api("/api/progress",{practice:curPractice.id,xp:20});
+  S.progress=r.progress;toast("Практика засчитана, +XP")}
+}
+async function practiceToEditor(ext){
+ const name="практика_"+curPractice.id+"."+ext;
+ try{await api("/api/file/create",{path:name,text:$("prCode").value})}
+ catch(e){await api("/api/file/write",{path:name,text:$("prCode").value})}
+ await refreshTree();gotoSec("code");openFile(name);
+}
+function aiHelpPractice(){
+ gotoSec("ai");
+ $("chatIn").value=`Дай подсказку (не готовое решение) к заданию: ${curPractice.task}\nМой код:\n\`\`\`\n${$("prCode").value}\n\`\`\``;
+ sendChat();
+}
+/* ============ ИГРЫ ============ */
+function renderGames(){
+ $("pgInfo").textContent=S.pygame?`pygame ${S.pygame} уже внутри пакета ✓`:
+  "⚠ pygame не найден во встроенном Python";
+ $("gamesGrid").innerHTML=S.games.map(g=>`<div class="card">
+  <h3>${esc(g.title)}</h3><div class="mut small">${g.kind==="games"?"готовая игра-шаблон":"демо-пример"} · ${esc(g.file)}</div>
+  <div style="display:flex;gap:7px;margin-top:12px;flex-wrap:wrap">
+   <button class="primary" onclick="createGame('${g.kind}','${g.file}','${esc(g.title.replace(/^\S+\s/,""))}')">▶ Создать и играть</button>
+   <button onclick="createGame('${g.kind}','${g.file}','${esc(g.title.replace(/^\S+\s/,""))}',true)">✏️ В редактор</button>
+  </div></div>`).join("");
+}
+async function createGame(kind,file,name,toEditor){
+ try{const d=await api("/api/games/create",{kind,file,name});
+  await refreshTree();
+  if(toEditor){gotoSec("code");openFile(d.path)}
+  else{gotoSec("code");await openFile(d.path);runFile()}
+ }catch(e){toast(e.message)}
+}
+
+/* ============ ИИ ============ */
+let chatMsgs=[],aiTimer=null;
+function aiStatusText(){
+ const s=S.settings;
+ if(s.ai_mode==="remote")return "по сети: "+(s.remote_model||"модель не выбрана")+" · "+s.remote_url;
+ return S.llama_model?("локально: "+S.llama_model+" · GPU-слоёв "+s.gpu_layers+" · контекст "+s.context)
+  :"локальная модель не запущена";
+}
+async function refreshModels(){
+ const d=await api("/api/ai/models");
+ S.llama_model=d.running;
+ $("aiStatus").textContent=aiStatusText();
+ const localNames=new Set(d.local.map(m=>m.name));
+ $("catalog").innerHTML=d.catalog.map(c=>{
+  const dl=d.downloads[c.file];
+  let btn;
+  if(localNames.has(c.file))btn=`<span class="badge gray">скачана</span>`;
+  else if(dl&&!dl.finished&&!dl.error){
+   const pct=dl.total?Math.floor(dl.done/dl.total*100):0;
+   btn=`<div style="flex:1"><div class="progress"><i style="width:${pct}%"></i></div>
+    <span class="small mut">${fmtSize(dl.done)} / ${fmtSize(dl.total)} (${pct}%)</span></div>
+    <button onclick="cancelDl('${esc(c.file)}')">✕</button>`;
+  }else btn=`<button class="primary" onclick="downloadModel('${esc(c.url)}','${esc(c.file)}')">⬇ Скачать</button>
+    ${dl&&dl.error?`<span class="small" style="color:var(--acc2)">${esc(dl.error)}</span>`:""}`;
+  return `<div class="model"><b>${esc(c.title)}</b>${c.badge?`<span class="badge">${esc(c.badge)}</span>`:""}
+   <div class="mut small">${fmtSize(c.size)} · ${esc(c.note)}</div>
+   <div class="row">${btn}</div></div>`}).join("");
+ $("myModels").innerHTML=d.local.length?d.local.map(m=>`<div class="model">
+   <b>${esc(m.name)}</b><div class="mut small">${fmtSize(m.size)}${d.running===m.name?" · ▶ запущена":""}</div>
+   <div class="row">${d.running===m.name
+     ?`<button onclick="stopModel()">⏹ Остановить</button>`
+     :`<button class="primary" onclick="startModel('${esc(m.name)}')">▶ Запустить на GPU</button>`}
+    <button onclick="delModel('${esc(m.name)}')">🗑</button></div></div>`).join("")
+  :'<p class="mut small">Пока пусто — скачай модель из каталога выше или импортируй свою GGUF.</p>';
+ $("llamaLog").textContent=(d.log||[]).join("\n");
+ const eu=d.engine_update;
+ $("engineLog").textContent=(eu.log||[]).join("\n");
+ const busy=Object.values(d.downloads).some(x=>!x.finished&&!x.error)||eu.status==="working";
+ clearTimeout(aiTimer);
+ if(busy&&$("sec-ai").classList.contains("on"))aiTimer=setTimeout(refreshModels,1500);
+}
+async function downloadModel(url,name){
+ await api("/api/ai/download",{url,name});toast("Скачиваю "+name+" — можно продолжать работать");
+ refreshModels();
+}
+async function cancelDl(key){await api("/api/ai/download/cancel",{key});refreshModels()}
+async function startModel(name){
+ toast("Запускаю "+name+" на GPU… (первый запуск может занять минуту)",8000);
+ try{await api("/api/ai/start",{name});toast("Модель запущена ✓ Можно общаться")}
+ catch(e){alert(e.message)}
+ refreshModels();
+}
+async function stopModel(){await api("/api/ai/stop",{});refreshModels()}
+async function delModel(name){
+ if(!confirm("Удалить модель "+name+"?"))return;
+ await api("/api/ai/delete",{name});refreshModels();
+}
+$("ggufFile").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ toast("Импортирую "+f.name+" ("+fmtSize(f.size)+")…",60000);
+ const r=await fetch("/api/ai/import",{method:"POST",
+  headers:{"X-Filename":encodeURIComponent(f.name)},body:f});
+ const d=await r.json();
+ toast(d.error||("Импортирована ✓ "+d.name));refreshModels();
+};
+async function importPath(){
+ try{const d=await api("/api/ai/import_path",{path:$("ggufPath").value});
+  toast("Импортирована ✓ "+d.name);refreshModels()}catch(e){toast(e.message)}
+}
+async function hfSearch(){
+ const q=$("hfQ").value.trim();if(!q)return;
+ $("hfResults").innerHTML='<span class="mut">Ищу…</span>';
+ try{const d=await api("/api/ai/hf/search?q="+encodeURIComponent(q));
+  $("hfResults").innerHTML=d.results.map(m=>`<div class="model"><b class="small">${esc(m.id)}</b>
+   <div class="mut small">⬇ ${m.downloads.toLocaleString()} · ♥ ${m.likes}</div>
+   <div class="row"><button onclick="hfFiles('${esc(m.id)}',this)">GGUF-файлы</button></div>
+   <div class="hfFiles"></div></div>`).join("")||'<span class="mut">Ничего не нашлось</span>';
+ }catch(e){$("hfResults").innerHTML='<span style="color:var(--acc2)">'+esc(e.message)+"</span>"}
+}
+async function hfFiles(repo,btn){
+ const box=btn.closest(".model").querySelector(".hfFiles");
+ box.innerHTML='<span class="mut small">Загружаю список…</span>';
+ try{const d=await api("/api/ai/hf/files?repo="+encodeURIComponent(repo));
+  box.innerHTML=d.files.map(f=>`<div class="row" style="display:flex;gap:7px;align-items:center;margin-top:6px">
+   <span class="small" style="flex:1">${esc(f.name)}<br><span class="mut">${fmtSize(f.size)}</span></span>
+   <button onclick="downloadModel('${esc(f.url)}','${esc(f.name.split("/").pop())}')">⬇</button></div>`).join("")
+   ||'<span class="mut small">GGUF-файлов нет</span>';
+ }catch(e){box.innerHTML='<span style="color:var(--acc2)">'+esc(e.message)+"</span>"}
+}
+async function updateEngine(){
+ if(!confirm("Скачать свежий llama.cpp (Vulkan, Windows) с GitHub и заменить движок? Запущенная модель остановится."))return;
+ await api("/api/ai/engine/update",{});toast("Обновляю движок…");refreshModels();
+}
+/* remote */
+$("aiMode").onchange=async e=>{
+ S.settings.ai_mode=e.target.value;
+ await api("/api/settings",{ai_mode:e.target.value});
+ $("aiLocal").style.display=e.target.value==="local"?"":"none";
+ $("aiRemote").style.display=e.target.value==="remote"?"":"none";
+ $("aiStatus").textContent=aiStatusText();
+};
+$("remotePreset").onchange=e=>{if(e.target.value)$("remoteUrl").value=e.target.value};
+async function remoteCheck(){
+ const url=$("remoteUrl").value.trim(),key=$("remoteKey").value.trim();
+ $("remoteInfo").textContent="Проверяю "+url+" …";
+ try{const d=await api("/api/ai/remote/models?url="+encodeURIComponent(url)+"&key="+encodeURIComponent(key));
+  $("remoteModel").innerHTML=d.models.map(m=>`<option>${esc(m)}</option>`).join("");
+  $("remoteInfo").textContent="✓ Endpoint отвечает, моделей: "+d.models.length;
+  await saveRemote();
+ }catch(e){$("remoteInfo").textContent="⚠ Не отвечает: "+e.message+
+  " Проверь, что Ollama/LM Studio запущены, а для телефона — что он в той же Wi-Fi и сервер слушает 0.0.0.0."}
+}
+async function saveRemote(){
+ const patch={remote_url:$("remoteUrl").value.trim(),remote_key:$("remoteKey").value.trim(),
+  remote_model:$("remoteModel").value};
+ Object.assign(S.settings,patch);await api("/api/settings",patch);
+ $("aiStatus").textContent=aiStatusText();
+}
+$("remoteModel").onchange=saveRemote;
+/* чат */
+function mdLite(text){
+ const parts=text.split(/```(\w*)\n?/);
+ let html="";
+ for(let i=0;i<parts.length;i++){
+  if(i%3===0)html+=esc(parts[i]);
+  else if(i%3===2){const code=parts[i];
+   html+=`<pre>${esc(code)}</pre><div class="codebar">
+    <button onclick="copyCode(this)">📋 Копировать</button>
+    <button onclick="applyCode(this)">✏️ Заменить код в редакторе</button>
+    <button onclick="codeToFile(this)">📄 В новый файл</button></div>`}
+ }
+ return html;
+}
+function codeOf(btn){return btn.closest(".msg").querySelector("pre").textContent}
+function copyCode(btn){navigator.clipboard.writeText(codeOf(btn));toast("Скопировано")}
+function applyCode(btn){
+ const code=codeOf(btn),t=tabs[curTab];
+ if(!t){toast("Сначала открой файл в редакторе");return}
+ showModal(`<h3>Заменить код в ${esc(t.path)}?</h3>
+  <p class="mut">Было:</p><pre>${esc(ed.value)}</pre>
+  <p class="mut">Станет:</p><pre>${esc(code)}</pre>
+  <div style="display:flex;gap:8px"><button class="primary" onclick="doApply()">Заменить</button>
+  <button onclick="hideModal()">Отмена</button></div>`);
+ window._applyCode=code;
+}
+function doApply(){ed.value=window._applyCode;const t=tabs[curTab];
+ if(t){t.text=ed.value;t.dirty=true}renderTabs();renderEditor();hideModal();gotoSec("code");
+ toast("Код заменён. Ctrl+S — сохранить")}
+async function codeToFile(btn){
+ const name=prompt("Имя файла:","ai_code.py");if(!name)return;
+ try{await api("/api/file/create",{path:name,text:codeOf(btn)})}
+ catch(e){await api("/api/file/write",{path:name,text:codeOf(btn)})}
+ await refreshTree();gotoSec("code");openFile(name);
+}
+function showModal(html){$("modalBox").innerHTML=html;$("modal").style.display="flex"}
+function hideModal(){$("modal").style.display="none"}
+$("modal").onclick=e=>{if(e.target.id==="modal")hideModal()};
+function addMsg(role,text){
+ const div=document.createElement("div");div.className="msg "+role;
+ div.innerHTML=role==="ai"?mdLite(text):esc(text);
+ $("msgs").appendChild(div);$("msgs").scrollTop=$("msgs").scrollHeight;return div;
+}
+function clearChat(){chatMsgs=[];$("msgs").innerHTML=""}
+async function sendChat(extraMessages){
+ const input=$("chatIn");const text=input.value.trim();
+ if(!text&&!extraMessages)return;
+ input.value="";
+ let userText=text;
+ if($("attachFile").checked&&tabs[curTab])
+  userText+=`\n\nФайл ${tabs[curTab].path}:\n\`\`\`\n${ed.value}\n\`\`\``;
+ addMsg("user",text||"(запрос по коду)");
+ chatMsgs.push({role:"user",content:userText});
+ const div=addMsg("ai","…думаю");
+ let answer="";
+ try{
+  const r=await fetch("/api/ai/chat",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({messages:[{role:"system",content:S.settings.system},...chatMsgs.slice(-20)]})});
+  if(!r.ok||(r.headers.get("content-type")||"").includes("json")){
+   const d=await r.json();throw new Error(d.error||"ошибка ИИ")}
+  const reader=r.body.getReader(),dec=new TextDecoder();let buf="";
+  while(true){const{done,value}=await reader.read();if(done)break;
+   buf+=dec.decode(value,{stream:true});
+   const lines=buf.split("\n");buf=lines.pop();
+   for(const ln of lines){
+    if(!ln.startsWith("data:"))continue;
+    const data=ln.slice(5).trim();if(data==="[DONE]")continue;
+    try{const j=JSON.parse(data);
+     const delta=j.choices?.[0]?.delta?.content||"";
+     if(delta){answer+=delta;div.innerHTML=mdLite(answer);
+      $("msgs").scrollTop=$("msgs").scrollHeight}
+    }catch(e){}
+   }
+  }
+  if(!answer)answer="(пустой ответ)";
+  div.innerHTML=mdLite(answer);
+  chatMsgs.push({role:"assistant",content:answer});
+ }catch(e){div.innerHTML="⚠ "+esc(e.message);chatMsgs.pop()}
+}
+$("chatIn").addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat()}});
+function aiAction(kind){
+ const t=tabs[curTab];if(!t){toast("Сначала открой файл");return}
+ const sel=ed.value.slice(ed.selectionStart,ed.selectionEnd);
+ const code=sel||ed.value;
+ const prompts={
+  explain:`Объясни этот код из файла ${t.path} простым языком, по частям:\n\`\`\`\n${code}\n\`\`\``,
+  fix:`Исправь ошибки в этом коде из файла ${t.path}. Верни ПОЛНЫЙ исправленный код одним блоком и коротко перечисли, что было не так:\n\`\`\`\n${code}\n\`\`\``,
+  improve:`Улучши этот код из файла ${t.path} (читаемость, надёжность, скорость), поведение сохрани. Верни ПОЛНЫЙ код одним блоком и коротко — что изменил:\n\`\`\`\n${code}\n\`\`\``};
+ gotoSec("ai");$("chatIn").value=prompts[kind];sendChat();
+}
+/* ============ НАСТРОЙКИ ============ */
+function renderSettings(){
+ const s=S.settings;
+ $("settingsForm").innerHTML=`
+ <h2 style="margin-top:0">Настройки</h2>
+ <label>Рабочая папка проектов (пусто = projects рядом с приложением)</label>
+ <input type="text" id="setWorkspace" value="${esc(s.workspace)}" placeholder="например D:\\Мои проекты">
+ <label>Размер шрифта редактора</label>
+ <input type="number" id="setFont" value="${s.font_size}" min="10" max="24">
+ <label>Размер отступа (пробелов)</label>
+ <input type="number" id="setTab" value="${s.tab_size}" min="2" max="8">
+ <label><input type="checkbox" id="setAutosave" ${s.autosave?"checked":""}> Автосохранение</label>
+ <h3 style="margin-top:26px">ИИ</h3>
+ <label>Контекст локальной модели (токенов; применяется при запуске модели)</label>
+ <select id="setCtx">${[4096,8192,16384,32768,65536].map(v=>
+   `<option ${v===s.context?"selected":""}>${v}</option>`).join("")}</select>
+ <label>GPU-слоёв (99 = вся модель на RTX 4060; меньше — часть в RAM)</label>
+ <input type="number" id="setGpu" value="${s.gpu_layers}" min="0" max="99">
+ <label>Потоков CPU (0 = авто)</label>
+ <input type="number" id="setThreads" value="${s.threads}" min="0" max="32">
+ <label>Температура (0.1 — точно по коду, 0.8 — креативнее)</label>
+ <input type="number" id="setTemp" value="${s.temperature}" step="0.1" min="0" max="2">
+ <label>Макс. токенов ответа</label>
+ <input type="number" id="setMaxTok" value="${s.max_tokens}" min="256" max="32768">
+ <label><input type="checkbox" id="setThinking" ${s.thinking?"checked":""}> Рассуждения (thinking) у локальной модели</label>
+ <label>Системный промпт</label>
+ <textarea id="setSystem" rows="3">${esc(s.system)}</textarea>
+ <div style="margin-top:16px"><button class="primary" onclick="saveSettings()">💾 Сохранить настройки</button></div>
+ <h3 style="margin-top:30px">Python-пакеты (pip)</h3>
+ <p class="mut">Встроенный Python ${S.python}${S.pygame?", pygame "+S.pygame:""}. Ставить пакеты можно прямо сюда — например pyTelegramBotAPI, requests, aiogram.</p>
+ <div style="display:flex;gap:8px"><input id="pipPkg" placeholder="имя пакета" style="flex:1">
+ <button onclick="pipInstall()">Установить</button></div>
+ <h3 style="margin-top:30px">Папки</h3>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button onclick="api('/api/open',{what:'workspace'})">📂 Открыть рабочую папку</button>
+  <button onclick="api('/api/open',{what:'root'})">📂 Открыть папку приложения</button></div>
+ <h3 style="margin-top:30px">О приложении</h3>
+ <p class="mut">YfeeCode PC — пара к мобильному YfeeCode (@yfeeeee). Редактор, терминал PowerShell/cmd,
+ ${"250"} уроков и практика из мобильного приложения, pygame-игры с движком pgame и локальные нейросети
+ через llama.cpp (Vulkan, GPU) или по сети (Ollama / LM Studio / LocalAI / телефон).
+ Node.js: ${S.node?"найден":"не найден"}, g++: ${S.gpp?"найден":"не найден"}, .NET: ${S.dotnet?"найден":"не найден"} —
+ они нужны только для запуска JS/C++/C# и ставятся отдельно.</p>`;
+}
+async function saveSettings(){
+ const patch={workspace:$("setWorkspace").value.trim(),font_size:+$("setFont").value,
+  tab_size:+$("setTab").value,autosave:$("setAutosave").checked,context:+$("setCtx").value,
+  gpu_layers:+$("setGpu").value,threads:+$("setThreads").value,temperature:+$("setTemp").value,
+  max_tokens:+$("setMaxTok").value,thinking:$("setThinking").checked,system:$("setSystem").value};
+ const d=await api("/api/settings",patch);Object.assign(S.settings,patch);
+ applyFont();await refreshTree();toast("Настройки сохранены ✓ Рабочая папка: "+d.workspace);
+}
+async function pipInstall(){
+ const pkg=$("pipPkg").value.trim();if(!pkg)return;
+ try{const d=await api("/api/pip",{package:pkg});
+  gotoSec("code");$("outPanel").classList.remove("hide");
+  curJob=d.job;outLog("\n📦 pip install "+pkg+"\n");pollJob();
+ }catch(e){toast(e.message)}
+}
+function applyFont(){
+ const fs=S.settings.font_size;
+ ed.style.fontSize=fs+"px";hl.style.fontSize=fs+"px";gutter.style.fontSize=(fs-1)+"px";
+ ed.style.tabSize=S.settings.tab_size;hl.style.tabSize=S.settings.tab_size;
+ renderEditor();
+}
+/* ============ СТАРТ ============ */
+(async()=>{
+ S=await api("/api/state");
+ $("sideFoot").innerHTML=`Python ${S.python}${S.pygame?" · pygame "+S.pygame:""}<br>`+
+  (S.engine?"llama.cpp ✓":"⚠ движок ИИ не найден");
+ $("tplSel").innerHTML='<option value="">Шаблон…</option>'+
+  S.templates.map((t,i)=>`<option value="${i}">${esc(t.title)}</option>`).join("");
+ $("aiMode").value=S.settings.ai_mode;
+ $("aiLocal").style.display=S.settings.ai_mode==="local"?"":"none";
+ $("aiRemote").style.display=S.settings.ai_mode==="remote"?"":"none";
+ $("remoteUrl").value=S.settings.remote_url;$("remoteKey").value=S.settings.remote_key;
+ if(S.settings.remote_model)$("remoteModel").innerHTML=`<option>${esc(S.settings.remote_model)}</option>`;
+ $("aiStatus").textContent=aiStatusText();
+ if(!S.win)$("shellSel").value="bash";
+ applyFont();renderGames();await refreshTree();
+ // открыть первый файл приветственного проекта, если есть
+ const first=document.querySelector("#tree .tnode");
+ const d=await api("/api/files");
+ const findPy=nodes=>{for(const n of nodes){if(!n.dir&&n.name.endsWith(".py"))return n.path;
+   if(n.dir){const r=findPy(n.children||[]);if(r)return r}}return null};
+ const p=findPy(d.tree);if(p)openFile(p);
+ addMsg("ai","Привет! Я локальный ИИ YfeeCode. Скачай модель слева (для RTX 4060 советую Qwen3.5-9B Q4_K_M) и нажми «Запустить на GPU» — или подключи Ollama/LM Studio/телефон в режиме «по сети». В редакторе есть кнопки «Объясни / Исправь / Улучши», а мои код-блоки можно применить к файлу одной кнопкой.");
+})();
+
+</script>
+</body></html>
