@@ -134,11 +134,15 @@ object AiEngine {
     fun problem(ctx: Context): String? {
         val app = ctx.applicationContext
         init(app)
+        if (!AiPrefs.enabled) return "ИИ-помощник выключен в настройках."
+        if (AiPrefs.pcMode) {
+            if (AiPrefs.pcUrl.isBlank()) return "Укажи адрес ПК в настройках «ИИ-помощник» (например 192.168.1.10:11434)."
+            return null
+        }
         if (!LlamaBridge.available) {
             if (!LlamaBridge.availabilityChecked) return "Проверяю доступность ИИ… попробуй ещё раз через секунду."
             return "Нативная библиотека ИИ недоступна на этом устройстве (нужен 64-битный ARM). Остальное приложение работает как обычно."
         }
-        if (!AiPrefs.enabled) return "ИИ-помощник выключен в настройках."
         if (!ModelManager.isReady(app)) return "Модель ещё не скачана. Открой вкладку «ИИ» и нажми «Скачать»."
         return null
     }
@@ -163,6 +167,7 @@ object AiEngine {
     fun chat(ctx: Context, messages: List<Pair<String, String>>, spec0: GenSpec, strict: Boolean = false, onDone: (AiResult) -> Unit) {
         // сначала причина недоступности (нет библиотеки / модели): она понятнее, чем «слишком много кода»
         problem(ctx)?.let { onDone(AiResult("", false, it)); return }
+        if (AiPrefs.pcMode) { chatPc(ctx, messages, spec0, onDone); return }
         val spec = Prompts.forCtx(spec0, ctxFor(ctx))
         // задачи правок (strict): код резать нельзя, лучше честно отказать, чем получить ответ на огрызок
         if (strict && !AiLogic.fits(messages, promptBudget(spec, ctx))) { onDone(AiResult("", false, TOO_BIG)); return }
@@ -204,8 +209,8 @@ object AiEngine {
 
     /** Дописывание кода (FIM) между [prefix] и [suffix]. В AiResult.text только вставка. */
     fun complete(ctx: Context, prefix: String, suffix: String, onDone: (AiResult) -> Unit) {
-        // сначала общие проблемы (модель не скачана / ИИ выключен), потом NO_FIM
         problem(ctx)?.let { onDone(AiResult("", false, it)); return }
+        if (AiPrefs.pcMode) { onDone(AiResult("", false, "Автодополнение по курсору работает только с моделью на телефоне (Qwen2.5-Coder). Чат и правки через ПК работают.")); return }
         // модели без FIM-обучения (не Coder) дописывают код мусором: честно отказываем
         val noFim = try { !AiPrefs.selected(ctx.applicationContext).fim } catch (_: Throwable) { false }
         if (noFim) { onDone(AiResult("", false, NO_FIM)); return }
@@ -229,6 +234,37 @@ object AiEngine {
             val text = AiLogic.cleanFim(raw, stops, suffix, blank)
             partial = text
             AiResult(text, true, cancelled = cancelled, truncated = n * 5 >= spec.maxTokens * 4)
+        }
+    }
+
+    /** Чат через модель на ПК по локальной сети (стриминг SSE). */
+    private fun chatPc(ctx: Context, messages: List<Pair<String, String>>, spec: GenSpec, onDone: (AiResult) -> Unit) {
+        if (generating) { onDone(AiResult("", false, "Помощник занят предыдущим запросом. Подожди или нажми «Стоп».")); return }
+        cancelled = false
+        generating = true
+        partial = ""
+        statusText = "Спрашиваю ПК…"
+        val url = AiPrefs.pcUrl
+        val model = AiPrefs.pcModel
+        exec.execute {
+            val res: AiResult = try {
+                val sb = StringBuilder()
+                var last = 0L
+                val text = PcClient.chat(url, model, messages, spec, { cancelled }) { piece ->
+                    sb.append(piece)
+                    val now = SystemClock.uptimeMillis()
+                    if (now - last > 50) { last = now; partial = sb.toString() }
+                }
+                partial = text
+                AiResult(text, true, cancelled = cancelled)
+            } catch (t: Throwable) {
+                AiResult("", false, t.message ?: "Ошибка связи с ПК")
+            }
+            main.post {
+                generating = false
+                statusText = ""
+                try { onDone(res) } catch (_: Throwable) { }
+            }
         }
     }
 

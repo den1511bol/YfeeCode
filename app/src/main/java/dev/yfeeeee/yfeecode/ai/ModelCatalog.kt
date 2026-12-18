@@ -76,6 +76,39 @@ object ModelCatalog {
             note = "Лучшее качество кода, медленная: для телефонов от 8 ГБ ОЗУ"
         ),
         ModelInfo(
+            id = "nanbeige43-3b",
+            title = "Nanbeige4.3 3B",
+            fileName = "Nanbeige4.3-3B-Q6_K.gguf",
+            url = "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q6_K.gguf",
+            sizeBytes = 3722832480L,
+            sha256 = "5d89fb9600b8ffa82a5291f13b5f1f7f6a3ff38d1c6158668621fbbff4bfca1c",
+            tier = "3b2", paramsB = 3.0, kvBytesPerToken = 81920L,
+            note = "Новая агентная модель, сильна в задачах с инструментами. Без автодополнения кода",
+            fim = false
+        ),
+        ModelInfo(
+            id = "qwen35-4b-q6",
+            title = "Qwen3.5 4B (Q6)",
+            fileName = "Qwen3.5-4B-Q6_K.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q6_K.gguf",
+            sizeBytes = 3525956768L,
+            sha256 = "fdedd781c9ce676ab66b018ca247ff78e8a33c98098a822c1e2d5075e7718f66",
+            tier = "4b", paramsB = 4.0, kvBytesPerToken = 102400L,
+            note = "Новая, умнее Qwen3 4B, качество Q6. Для телефонов от 8 ГБ ОЗУ. Без автодополнения кода",
+            fim = false
+        ),
+        ModelInfo(
+            id = "qwen35-9b",
+            title = "Qwen3.5 9B",
+            fileName = "Qwen3.5-9B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+            sizeBytes = 5680522464L,
+            sha256 = "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+            tier = "9b", paramsB = 9.0, kvBytesPerToken = 147456L,
+            note = "Самая умная для топовых телефонов от 12 ГБ ОЗУ (POCO X8 Pro тянет), медленная. Без автодополнения кода",
+            fim = false
+        ),
+        ModelInfo(
             id = "qwen25coder-14b",
             title = "Qwen2.5-Coder 14B",
             fileName = "qwen2.5-coder-14b-instruct-q4_k_m.gguf",

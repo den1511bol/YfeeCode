@@ -91,6 +91,52 @@ object AutoFix {
         return res
     }
 
+    /**
+     * Format on demand: fixAll + operator typo fixes (= =, ! =, < =, > =, + =, - =) and comma spacing
+     * outside string literals, collapse 3+ blank lines to 2. Safe: strings and comments' text are untouched
+     * except trailing spaces.
+     */
+    fun format(code: String, lang: Lang): String {
+        val fixed = fixAll(code, lang)
+        val out = ArrayList<String>()
+        var blanks = 0
+        for (line in fixed.split("\n")) {
+            if (line.isBlank()) { blanks++; if (blanks <= 2) out.add(""); continue }
+            blanks = 0
+            out.add(formatLine(line))
+        }
+        return out.joinToString("\n").trimEnd('\n') + "\n"
+    }
+
+    private fun formatLine(line: String): String {
+        val indentLen = line.length - line.trimStart(' ', '\t').length
+        val indent = line.substring(0, indentLen)
+        val body = line.substring(indentLen)
+        val sb = StringBuilder()
+        var quote: Char? = null
+        var i = 0
+        while (i < body.length) {
+            val c = body[i]
+            if (quote != null) {
+                sb.append(c)
+                if (c == '\\' && i + 1 < body.length) { sb.append(body[i + 1]); i += 2; continue }
+                if (c == quote) quote = null
+                i++; continue
+            }
+            if (c == '"' || c == '\'' || c == '`') { quote = c; sb.append(c); i++; continue }
+            if (c == '#') { sb.append(body.substring(i)); break }
+            // split operators typed with a space: = =, ! =, < =, > =, + =, - =, * =, / =
+            if (c in "=!<>+-*/" && i + 2 < body.length && body[i + 1] == ' ' && body[i + 2] == '=') {
+                sb.append(c).append('='); i += 3; continue
+            }
+            if (c == ',' && i + 1 < body.length && body[i + 1] != ' ' && body[i + 1] != ')' && body[i + 1] != ']') {
+                sb.append(", "); i++; continue
+            }
+            sb.append(c); i++
+        }
+        return indent + sb.toString().trimEnd()
+    }
+
     /** Indent for the new line after Enter. */
     fun nextIndent(prevLine: String, lang: Lang): String {
         val base = prevLine.substring(0, prevLine.length - prevLine.trimStart(' ').length)

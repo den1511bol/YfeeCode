@@ -16,6 +16,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 
 private val UiGreen = Color(0xFF4ADE80)
 private val UiRed = Color(0xFFEF4444)
@@ -126,6 +130,74 @@ fun ModelsSettings() {
     }
     if (checked && !LlamaBridge.available)
         Text("Библиотека ИИ недоступна на этом устройстве", color = UiRed, fontSize = 12.sp)
+
+    // --- Source: phone model / PC model, import own GGUF ---
+    var importMsg by remember { mutableStateOf("") }
+    var customTick by remember { mutableStateOf(0) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importMsg = "Импортирую…"
+            Thread {
+                val err = CustomModels.import(ctx, uri)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    importMsg = err ?: "Модель импортирована, выбери её ниже кнопкой «Использовать»"
+                    customTick++
+                }
+            }.start()
+        }
+    }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("Модель на ПК (по сети)", modifier = Modifier.weight(1f), fontSize = 14.sp)
+        Switch(checked = AiPrefs.pcMode, onCheckedChange = { AiPrefs.pcMode = it; AiPrefs.save(ctx) })
+    }
+    if (AiPrefs.pcMode) {
+        OutlinedTextField(
+            value = AiPrefs.pcUrl, onValueChange = { AiPrefs.pcUrl = it; AiPrefs.save(ctx) },
+            label = { Text("Адрес ПК, напр. 192.168.1.10:11434") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = AiPrefs.pcModel, onValueChange = { AiPrefs.pcModel = it; AiPrefs.save(ctx) },
+            label = { Text("Имя модели на ПК (пусто = по умолчанию)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+        )
+        var testMsg by remember { mutableStateOf("") }
+        Row {
+            TextButton(onClick = {
+                testMsg = "Проверяю…"
+                Thread {
+                    val err = PcClient.test(AiPrefs.pcUrl)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { testMsg = err ?: "ПК отвечает, можно общаться" }
+                }.start()
+            }) { Text("Проверить связь", color = UiGreen) }
+        }
+        if (testMsg.isNotEmpty()) Text(testMsg, fontSize = 12.sp, color = UiMuted)
+        Text("Ollama, LM Studio, LocalAI, llama-server: нужен OpenAI-совместимый сервер в той же Wi-Fi сети. Телефон при этом не греется, модель может быть большой.", color = UiMuted, fontSize = 11.sp)
+    }
+    Row(modifier = Modifier.padding(top = 6.dp)) {
+        Button(
+            onClick = { picker.launch(arrayOf("*/*")) },
+            colors = ButtonDefaults.buttonColors(containerColor = UiGreen, contentColor = Color.Black),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+        ) { Text("Импорт GGUF-файла", fontSize = 12.sp) }
+    }
+    if (importMsg.isNotEmpty()) Text(importMsg, fontSize = 12.sp, color = UiMuted)
+    val customs = remember(customTick, activeId) { CustomModels.list(ctx) }
+    for (m in customs) {
+        val isActive = m.id == activeId
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text(m.title + if (isActive) " · используется" else "", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(ModelLogic.formatSize(m.sizeBytes) + " · импортированная", color = UiMuted, fontSize = 12.sp)
+            Row {
+                if (!isActive) Button(
+                    onClick = { AiEngine.cancel(); AiEngine.unload(); AiPrefs.modelId = m.id; AiPrefs.pcMode = false; AiPrefs.save(ctx); customTick++ },
+                    colors = ButtonDefaults.buttonColors(containerColor = UiGreen, contentColor = Color.Black),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                ) { Text("Использовать", fontSize = 12.sp) }
+                TextButton(onClick = { AiEngine.cancel(); AiEngine.unload(); CustomModels.delete(ctx, m.id); if (AiPrefs.modelId == m.id) { AiPrefs.modelId = ""; AiPrefs.save(ctx) }; customTick++ }) { Text("Удалить", color = UiRed) }
+            }
+        }
+    }
     Text(
         "Скорость не важна, важнее качество: большие модели умнее, но отвечают медленно. Активна одна модель, на диске могут лежать несколько.",
         color = UiMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
@@ -172,5 +244,5 @@ fun ModelsSettings() {
             }
         }
     }
-    Text("Qwen2.5-Coder, Qwen3 (Apache-2.0), llama.cpp (MIT). Загрузка модели в память может занять до минуты.", color = UiMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+    Text("Qwen2.5-Coder, Qwen3, Qwen3.5, Nanbeige (Apache-2.0), llama.cpp (MIT). Загрузка модели в память может занять до минуты.", color = UiMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
 }

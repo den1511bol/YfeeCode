@@ -64,7 +64,7 @@ object ModelLogic {
      */
     fun ctxFor(paramsB: Double, totalMb: Long): Int = when {
         paramsB < 1.0 || totalMb in 1 until SMALL_MODEL_RAM_MB -> CTX_SMALL
-        paramsB >= 7.0 && paramsB < 10.0 && totalMb >= LARGE_CTX_RAM_MB -> CTX_LARGE
+        paramsB >= 4.0 && paramsB < 10.0 && totalMb >= LARGE_CTX_RAM_MB -> CTX_LARGE
         else -> CTX_NORMAL
     }
 
@@ -93,13 +93,14 @@ object ModelLogic {
      * [onDisk]: ids already downloaded (they need no space).
      */
     fun pickId(totalMb: Long, freeBytes: Long, picks: Map<String, Pick>, onDisk: Set<String> = emptySet()): String {
-        val tiers = listOf("7b", "3b", "1_5b", "0_5b")
+        val tiers = listOf("9b", "4b", "7b", "3b", "1_5b", "0_5b")
         val start = when {
-            totalMb <= 0 -> 2 // unknown RAM: safe middle
-            totalMb >= 7200 -> 0 // 8 GB and more: 7B if the disk allows (and for 12 GB the same, 3B is the fallback)
-            totalMb >= 4600 -> 1
-            totalMb >= 2800 -> 2
-            else -> 3
+            totalMb <= 0 -> 3 // unknown RAM: safe middle
+            totalMb >= 10000 -> 0 // 12 GB class (POCO X8 Pro): Qwen3.5 9B
+            totalMb >= 7200 -> 1 // 8 GB: Qwen3.5 4B Q6
+            totalMb >= 4600 -> 3
+            totalMb >= 2800 -> 4
+            else -> 5
         }
         var i = start
         while (i < tiers.size - 1) {

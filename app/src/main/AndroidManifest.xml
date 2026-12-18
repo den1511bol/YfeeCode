@@ -56,6 +56,14 @@
                 android:value="Runs the user's Telegram bot / script until the user stops it" />
         </service>
         <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps terminal, bots, Linux and AI generation alive in the background at user request" />
+        </service>
+        <service
             android:name=".LinuxService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

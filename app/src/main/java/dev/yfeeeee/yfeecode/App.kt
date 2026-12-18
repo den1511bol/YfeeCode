@@ -204,6 +204,20 @@ fun App(
                     SettingSwitch("Скачивать модель автоматически", AiPrefs.autoDownload) { AiPrefs.autoDownload = it; AiPrefs.save(ctx) }
                     SettingSwitch("Скачивать только по Wi-Fi (иначе спросим, если Wi-Fi нет)", AiPrefs.wifiOnly) { AiPrefs.wifiOnly = it; AiPrefs.save(ctx) }
                     ModelsSettings()
+                    Text("Работа в фоне", modifier = Modifier.padding(top = 10.dp), color = Color(0xFFA87F81), fontSize = 12.sp)
+                    var keepAlive by remember { mutableStateOf(KeepAliveService.isOn(ctx)) }
+                    SettingSwitch("Не закрываться в фоне (терминал, боты, ИИ)", keepAlive) { keepAlive = it; KeepAliveService.set(ctx, it) }
+                    Text("HyperOS: дополнительно разреши автозапуск и батарею без ограничений для YfeeCode (Настройки телефона → Приложения → YfeeCode), иначе система будет убивать фон.", color = Color(0xFFA87F81), fontSize = 11.sp)
+                    Row {
+                        TextButton(onClick = { Battery.requestIfNeeded(ctx, force = true) }) { Text("Батарея без ограничений") }
+                        TextButton(onClick = {
+                            try {
+                                ctx.startActivity(android.content.Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (_: Throwable) {
+                                try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) { }
+                            }
+                        }) { Text("Автозапуск HyperOS") }
+                    }
                     SettingSwitch("Автопроверка обновлений", Settings.autoUpdate) { Settings.autoUpdate = it }
                     Text("Версия: ${Updater.currentLabel}", color = Color(0xFFA87F81), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     if (Updater.status.isNotEmpty()) Text(Updater.status, color = Color(0xFFEF4444), fontSize = 12.sp)
@@ -572,7 +586,7 @@ fun EditorScreen(
             ToolIcon(Icons.Default.Undo, "Отмена") { state.undo() }
             ToolIcon(Icons.Default.Redo, "Повтор") { state.redo() }
             ToolIcon(Icons.Default.AutoFixHigh, "Исправить файл") {
-                state.replaceAll(AutoFix.fixAll(state.text, state.lang))
+                state.replaceAll(AutoFix.format(state.text, state.lang))
             }
             ToolIcon(Icons.Default.PlayArrow, if (isGfx) "Запуск (графика pygame)" else "Запуск") {
                 if (isGfx) runGfx() else { save(); goTerminal(); term.runFile(state.file) }

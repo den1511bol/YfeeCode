@@ -18,6 +18,10 @@ object AiPrefs {
     var userOptOut by mutableStateOf(false)
     /** The "a smarter model is available for your phone" offer was shown once (any answer closes it for good). */
     var upgradeOffered by mutableStateOf(false)
+    /** Model source: false = on this phone, true = PC/server over local network (OpenAI-compatible). */
+    var pcMode by mutableStateOf(false)
+    var pcUrl by mutableStateOf("")
+    var pcModel by mutableStateOf("")
 
     fun load(ctx: Context) {
         val sp = ctx.getSharedPreferences("session", Context.MODE_PRIVATE)
@@ -27,13 +31,17 @@ object AiPrefs {
         modelId = sp.getString("ai_model_id", "") ?: ""
         userOptOut = sp.getBoolean("ai_opt_out", false)
         upgradeOffered = sp.getBoolean("ai_upgrade_offered", false)
+        pcMode = sp.getBoolean("ai_pc_mode", false)
+        pcUrl = sp.getString("ai_pc_url", "") ?: ""
+        pcModel = sp.getString("ai_pc_model", "") ?: ""
     }
 
     fun save(ctx: Context) {
         ctx.getSharedPreferences("session", Context.MODE_PRIVATE).edit()
             .putBoolean("ai_enabled", enabled).putBoolean("ai_auto_download", autoDownload)
             .putBoolean("ai_wifi_only", wifiOnly).putString("ai_model_id", modelId)
-            .putBoolean("ai_opt_out", userOptOut).putBoolean("ai_upgrade_offered", upgradeOffered).apply()
+            .putBoolean("ai_opt_out", userOptOut).putBoolean("ai_upgrade_offered", upgradeOffered)
+            .putBoolean("ai_pc_mode", pcMode).putString("ai_pc_url", pcUrl).putString("ai_pc_model", pcModel).apply()
     }
 
     /**
@@ -41,6 +49,7 @@ object AiPrefs {
      * switched silently to a bigger recommendation), otherwise the pick for this device.
      */
     fun selected(ctx: Context): ModelInfo {
+        CustomModels.byId(ctx, modelId)?.let { return it }
         ModelCatalog.byId(modelId)?.let { return it }
         val ready = ModelManager.readyIds(ctx)
         ModelLogic.biggestReady(ModelCatalog.models.filter { it.id in ready }.associate { it.id to it.sizeBytes })

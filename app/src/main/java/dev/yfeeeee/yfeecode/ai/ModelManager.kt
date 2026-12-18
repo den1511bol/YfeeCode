@@ -131,7 +131,9 @@ object ModelManager {
         caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
     } catch (_: Exception) { false }
 
-    fun modelFile(ctx: Context): File? = try { readyFile(ctx, AiPrefs.selected(ctx)) } catch (_: Exception) { null }
+    fun modelFile(ctx: Context): File? = try {
+        CustomModels.fileOf(ctx, AiPrefs.modelId) ?: readyFile(ctx, AiPrefs.selected(ctx))
+    } catch (_: Exception) { null }
 
     fun isReady(ctx: Context): Boolean = modelFile(ctx) != null
 
@@ -288,7 +290,7 @@ object ModelManager {
         if (dlId(ctx) >= 0) ModelCatalog.byId(sp(ctx).getString(K_DL_MODEL, ""))?.let { keep.add(it.fileName); keep.add(it.fileName + ".tmp") }
         for (m in ModelCatalog.models) readyFile(ctx, m)?.let { keep.add(it.name) }
         dir.listFiles()?.forEach { f ->
-            if (f.isFile && f.name !in keep && (f.name.endsWith(".gguf") || f.name.endsWith(".gguf.tmp"))) {
+            if (f.isFile && f.name !in keep && !f.name.startsWith("custom-") && (f.name.endsWith(".gguf") || f.name.endsWith(".gguf.tmp"))) {
                 try { f.delete() } catch (_: Exception) { }
             }
         }

@@ -100,6 +100,26 @@ private fun LearnHome(prog: Progress, tick: Int, onOpen: (Course) -> Unit) {
             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         Text("Короткие уроки: собери команду из блоков, затем впиши её сам.", color = Muted, fontSize = 13.sp,
             modifier = Modifier.padding(vertical = 8.dp))
+        // Continue card: first unfinished lesson across courses
+        val nextCourse = remember(tick) {
+            Courses.all.firstOrNull { c -> prog.doneCount(c.id, c.lessons.size) in 1 until c.lessons.size }
+                ?: Courses.all.firstOrNull { c -> prog.doneCount(c.id, c.lessons.size) == 0 }
+        }
+        if (nextCourse != null) {
+            val doneNext = prog.doneCount(nextCourse.id, nextCourse.lessons.size)
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Chip, RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = "Продолжить курс " + nextCourse.title, role = Role.Button) { onOpen(nextCourse) }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("▶", color = Good, fontSize = 22.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Продолжить: " + nextCourse.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Урок " + (doneNext + 1) + " из " + nextCourse.lessons.size + " · цель дня: один урок", color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(Courses.all) { _, c ->
                 val done = remember(tick) { prog.doneCount(c.id, c.lessons.size) }
